@@ -174,8 +174,8 @@ export function RecurringTransactionsContent({ projectId, onEnterTransaction }: 
               const due = isDue(rt);
               const vendor = plain(vendorOf(rt)), desc = plain(descriptionOf(rt)), acct = plain(accountOf(rt));
               return (
-                <TableRow key={rt.id} className={due ? "bg-amber-50 dark:bg-amber-950/20" : ""}>
-                  <TableCell className="font-medium max-w-0">
+                <TableRow key={rt.id} className={`h-11 whitespace-nowrap ${due ? "bg-amber-50 dark:bg-amber-950/20" : ""}`}>
+                  <TableCell className="max-w-0">
                     <span className="flex items-center gap-2 min-w-0">
                       {due && <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />}
                       <Tooltip>
@@ -186,13 +186,13 @@ export function RecurringTransactionsContent({ projectId, onEnterTransaction }: 
                   </TableCell>
                   <TruncCell text={accountsHitOf(rt)} />
                   <TruncCell text={desc} />
-                  <TruncCell text={acct} className="text-muted-foreground" />
+                  <TruncCell text={acct} />
                   {!projectId && (
-                    <TableCell className="max-w-0 truncate text-muted-foreground">
+                    <TableCell className="max-w-0 truncate">
                       {rt.project_id ? (projectNames[rt.project_id] ?? "-") : "-"}
                     </TableCell>
                   )}
-                  <TableCell><Badge variant="outline">{typeOf(rt)}</Badge></TableCell>
+                  <TruncCell text={typeOf(rt)} />
                   <TableCell>${Number(amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</TableCell>
                   <TableCell>{formatFrequency(rt.frequency)}</TableCell>
                   <TableCell>{format(toDateLocal(rt.next_date), "MM/dd/yyyy")}</TableCell>
