@@ -460,13 +460,13 @@ export function CreditCardsContent({ projectId, recurringTemplate, onClearTempla
       
       if (mode === true) {
         createNewTransaction();
-      } else if (mode === 'stay') {
+      } else {
         toast({
           title: "Success",
           description: "Credit card transaction saved successfully",
         });
+        if (mode === false) createNewTransaction();
       }
-      // mode === false: do nothing, stay on screen (handled by caller for close)
     } else {
       // Create new credit card
       const result = await createCreditCard.mutateAsync(creditCardData);
@@ -480,11 +480,12 @@ export function CreditCardsContent({ projectId, recurringTemplate, onClearTempla
 
       if (mode === true) {
         createNewTransaction();
-      } else if (mode === 'stay') {
+      } else {
         toast({
           title: "Success",
           description: "Credit card transaction saved successfully",
         });
+        if (mode === false) createNewTransaction();
       }
     }
   };
@@ -523,7 +524,7 @@ export function CreditCardsContent({ projectId, recurringTemplate, onClearTempla
     card.lines?.forEach((line: any) => {
       const row: CreditCardRow = {
         id: line.id,
-        amount: line.amount.toString(),
+        amount: (Number(line.amount) || 0).toFixed(2),
         quantity: line.quantity?.toString() || '1',
         memo: line.memo || '',
         projectId: line.project_id,
