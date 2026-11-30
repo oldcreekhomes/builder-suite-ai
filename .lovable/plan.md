@@ -1,18 +1,19 @@
-# Show one row per transaction in balance sheet account detail
+# Addresses only on job costs
 
-## Why it happens
-The data, not the report, is split. Each of these bills and deposits was saved as two lines of half the amount. The bonds were first entered as job costs split across the job's 2 lots, and they kept both halves when they moved to 1020 Deposits. For example, the Erosion & Sediment bond is $2,694.51 + $2,694.50 with no lot on either line, and the oil tank bond is $500 + $500. The account detail screen lists every journal line, so one $1,000 bill shows as two rows. Many other balance sheet accounts have the same thing (for example, Office Supplies for N Potomac is split into about 20 lots).
+## What's wrong
+Entry screens show an Address picker on the Expense side (for example Manage Bills → Enter Manually → Expense). Picking an address, or the automatic split across all addresses, saves one line per address. On a balance sheet account like 1020 Deposits, that turns one $1,000 bill into two $500 rows. I confirmed the saved lines are split (Erosion & Sediment bond $2,694.51 + $2,694.50, oil tank bond $500 + $500, Office Supplies for N Potomac split ~20 ways).
 
-## The fix (display only, no data or posting changes)
-In the account detail screen for balance sheet accounts (assets, liabilities, equity), combine lines from the same transaction that have the same account and description into one row with the summed amount. For example, Bond for oil tank removal shows once at $1,000.00.
-- Running balance, totals, status and lock icons stay the same, because the row amount is the exact cent sum of its lines.
-- Income and expense accounts and Job Costs keep their lot detail.
-- The printed PDF uses the same grouping as the screen.
+## Rule
+An address belongs only to a Job Cost line. Expense / account lines (balance sheet, loans, deposits, etc.) have no address and save as one line.
+
+## Changes
+1. Entry screens: remove the Address column from the Expense/account side, and never split those lines by address. Applies to Manage Bills (manual, ML review, Edit Bill), Write Checks, Multiple Checks, Credit Cards, Make Deposits, and their edit dialogs. Job Cost side keeps Address as today.
+2. Saving: account lines always save with no address, even if older code passes one.
+3. Existing data: in Account Detail for balance sheet accounts, show lines from the same transaction, account and description as one row with the cent-exact sum, so old split entries read as one $1,000 line. Totals and balances don't change.
+4. Optional cleanup (needs your OK): merge the already-saved split account lines into single lines with no address. Totals unchanged, but closed months' detail changes.
 
 ## Technical details
-- Add `groupBalanceSheetDetailLines` in `src/lib/` that groups by journal entry id + account id + memo, sums in integer cents and keeps the first line's metadata. Add a unit test for it.
-- Use it in the Account Detail dialog and its PDF only when account type is asset, liability or equity.
-- Add a rule to AGENTS.md.
-
-## Optional ideas
-- Merge the split lines in the saved data for balance sheet lines that have no lot. This is not needed for the display fix and changes closed months' detail.
+- Shared helper in `src/lib/` (e.g. `accountLineLot.ts`): `lot_id` only when line_type is job cost; used by every save path.
+- Remove address column/auto-split for expense/revenue line types in `ManualBillEntry`, `BatchBillLineItems`, `BillsReviewLineItemsTable`, `EditBillDialog`, `EditExtractedBillDialog`, `WriteChecksContent`, `EditCheckDialog`, `CreditCardsContent`, `MakeDepositsContent`, `EditDepositDialog`, multi-check entry.
+- `groupBalanceSheetDetailLines` for Account Detail screen + PDF (asset/liability/equity only), with a unit test.
+- AGENTS.md rule: addresses (lots) attach only to job-cost lines.
