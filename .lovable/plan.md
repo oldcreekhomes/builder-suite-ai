@@ -1,24 +1,18 @@
-# 412 E Nelson: remove addresses from balance sheet lines (back-end only)
+# Recurring table: show which account each memorized transaction hits
 
-## What I found
-On 412 E Nelson, 166 saved lines on balance sheet accounts still have an address:
-- 1010 Cash: 48 entry lines
-- 1020 Deposits: 2 bill lines, 2 check lines, 2 deposit lines, 6 entry lines
-- 2010 Accounts Payable: 68 entry lines
-- 2530: 2 entry lines
-- 2550: 2 deposit lines, 2 entry lines
-- 2905: 4 deposit lines, 28 entry lines
-
-Job cost lines (WIP 1430) keep their addresses.
+## What's there today
+The Memorized Transactions table already has a column called "Account", but it shows the card or bank account the payment comes from (for example "2150.05 - CC: US Bank - 7423"). It doesn't show the account or cost code the charge is booked to.
 
 ## What I'll change
-- Remove the address from each of those lines on 412 E Nelson only.
-- Amounts, accounts, dates, payments, reconciliations and closed months stay the same.
-- I won't combine split lines into one saved line. The Balance Sheet detail already shows them as one row, and combining them would rewrite closed-month entries.
-
-## Check afterwards
-- No balance sheet line on 412 E Nelson still has an address, and every entry still balances.
-- Job Costs totals for each address match what they were before.
+- Add a new **Account** column between Vendor and Description. It shows what each transaction is booked to, read from its lines:
+  - Job cost lines show the cost code, for example "8370 - Web Application Development".
+  - Expense lines show the account, for example "8350 - Software".
+  - When the lines hit more than one, all of them are listed, separated by commas, and the full list appears when you point at the cell.
+- Rename the existing column to **Paid From** so the two aren't confused. With the type filter set, it reads "Credit Card Account" or "Bank Account" as it does now.
+- Rebalance the column widths to use the empty space between Next Date and Actions. Actions stays at the far right.
+- Order: Vendor | Account | Description | Paid From | Reference No. | (Project) | Type | Total | Frequency | Next Date | Actions.
 
 ## Technical details
-One `supabase--run_sql` batch: `update ... set lot_id = null` on bill_lines, deposit_lines, check_lines, credit_card_lines and journal_entry_lines where the project is 412 E Nelson, the account type is asset/liability/equity, and the account code isn't 1430%. Compare sums by account and lot before and after.
+- `src/components/transactions/RecurringTransactionsContent.tsx`: one query loads the code and name for the `cost_code_id` and `account_id` values on the visible `recurring_transaction_lines`. It reads `cost_codes` and `accounts`, batched with `batchedIn`. An `accountsHitOf(rt)` helper then builds a list of unique labels in line order and renders it with the existing `TruncCell`.
+- Widths are updated in `w-[%]` so they add up correctly both with and without the Project column.
+- Only the display changes. Saved data and actions stay the same.
