@@ -9,6 +9,7 @@ import { TableRowActions } from "@/components/ui/table-row-actions";
 import { AlertCircle } from "lucide-react";
 import { format } from "date-fns";
 import { toDateLocal } from "@/utils/dateOnly";
+import { batchedIn } from "@/lib/supabasePaginate";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { CreditCardsContent } from "@/components/transactions/CreditCardsContent";
 import { WriteChecksContent } from "@/components/transactions/WriteChecksContent";
@@ -48,6 +49,30 @@ export function RecurringTransactionsContent({ projectId, onEnterTransaction }: 
     },
   });
 
+  const lineIds = (kind: "account_id" | "cost_code_id") =>
+    Array.from(new Set(recurringTransactions.flatMap((rt) => (rt.recurring_transaction_lines || []).map((l) => l[kind]).filter(Boolean) as string[]))).sort();
+  const accountIds = lineIds("account_id"), costCodeIds = lineIds("cost_code_id");
+  const { data: hitLabels = {} } = useQuery({
+    queryKey: ["recurring-hit-labels", accountIds, costCodeIds],
+    enabled: accountIds.length + costCodeIds.length > 0,
+    queryFn: async () => {
+      const map: Record<string, string> = {};
+      const [accts, codes] = await Promise.all([
+        accountIds.length ? batchedIn<any>((ids) => supabase.from("accounts").select("id, code, name").in("id", ids), accountIds) : [],
+        costCodeIds.length ? batchedIn<any>((ids) => supabase.from("cost_codes").select("id, code, name").in("id", ids), costCodeIds) : [],
+      ]);
+      [...accts, ...codes].forEach((r: any) => { map[r.id] = [r.code, r.name].filter(Boolean).join(" - "); });
+      return map;
+    },
+  });
+  const accountsHitOf = (rt: RecurringTransaction) => {
+    const labels = [...(rt.recurring_transaction_lines || [])]
+      .sort((a, b) => a.line_number - b.line_number)
+      .map((l) => hitLabels[(l.line_type === "job_cost" ? l.cost_code_id : l.account_id) || ""] || hitLabels[l.cost_code_id || l.account_id || ""])
+      .filter(Boolean);
+    return labels.length ? Array.from(new Set(labels)).join(", ") : "-";
+  };
+
   const filtered = typeFilter === "all"
     ? recurringTransactions
     : recurringTransactions.filter((rt) => rt.transaction_type === typeFilter);
@@ -77,7 +102,7 @@ export function RecurringTransactionsContent({ projectId, onEnterTransaction }: 
   const typeOf = (rt: RecurringTransaction) => {
     return formatType(rt.transaction_type);
   };
-  const accountLabel = typeFilter === "credit_card" ? "Credit Card Account" : typeFilter === "check" ? "Bank Account" : "Account";
+  const accountLabel = typeFilter === "credit_card" ? "Credit Card Account" : typeFilter === "check" ? "Bank Account" : "Paid From";
 
   const formatFrequency = (freq: string) => {
     return freq.charAt(0).toUpperCase() + freq.slice(1);
@@ -131,16 +156,17 @@ export function RecurringTransactionsContent({ projectId, onEnterTransaction }: 
         <Table className="table-fixed">
           <TableHeader>
             <TableRow>
-              <TableHead className="w-[14%]">Vendor</TableHead>
-              <TableHead className="w-[20%]">Description</TableHead>
-              <TableHead className="w-[15%]">{accountLabel}</TableHead>
-              <TableHead className="w-[9%]">Reference No.</TableHead>
+              <TableHead className="w-[12%]">Vendor</TableHead>
+              <TableHead className="w-[16%]">Account</TableHead>
+              <TableHead className="w-[17%]">Description</TableHead>
+              <TableHead className="w-[14%]">{accountLabel}</TableHead>
+              <TableHead className="w-[8%]">Reference No.</TableHead>
               {!projectId && <TableHead className="w-[12%]">Project</TableHead>}
-              <TableHead className="w-[9%]">Type</TableHead>
-              <TableHead className="w-[9%]">Total</TableHead>
-              <TableHead className="w-[8%]">Frequency</TableHead>
+              <TableHead className="w-[8%]">Type</TableHead>
+              <TableHead className="w-[8%]">Total</TableHead>
+              <TableHead className="w-[7%]">Frequency</TableHead>
               <TableHead className="w-[8%]">Next Date</TableHead>
-              <TableHead className="w-16 text-center">Actions</TableHead>
+              <TableHead className="w-14 text-center">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -159,6 +185,7 @@ export function RecurringTransactionsContent({ projectId, onEnterTransaction }: 
                       </Tooltip>
                     </span>
                   </TableCell>
+                  <TruncCell text={accountsHitOf(rt)} />
                   <TruncCell text={desc} />
                   <TruncCell text={acct} className="text-muted-foreground" />
                   <TruncCell text={ref} />
