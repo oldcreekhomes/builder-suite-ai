@@ -158,9 +158,8 @@ export function RecurringTransactionsContent({ projectId, onEnterTransaction }: 
             <TableRow>
               <TableHead className="w-[12%]">Vendor</TableHead>
               <TableHead className="w-[16%]">Account</TableHead>
-              <TableHead className="w-[17%]">Description</TableHead>
-              <TableHead className="w-[14%]">{accountLabel}</TableHead>
-              <TableHead className="w-[8%]">Reference No.</TableHead>
+              <TableHead className="w-[21%]">Description</TableHead>
+              <TableHead className="w-[18%]">{accountLabel}</TableHead>
               {!projectId && <TableHead className="w-[12%]">Project</TableHead>}
               <TableHead className="w-[8%]">Type</TableHead>
               <TableHead className="w-[8%]">Total</TableHead>
@@ -173,7 +172,7 @@ export function RecurringTransactionsContent({ projectId, onEnterTransaction }: 
             {filtered.map((rt) => {
               const amount = rt.template_data?.amount ?? 0;
               const due = isDue(rt);
-              const vendor = plain(vendorOf(rt)), desc = plain(descriptionOf(rt)), acct = plain(accountOf(rt)), ref = plain(rt.template_data?.reference_number || rt.template_data?.check_number);
+              const vendor = plain(vendorOf(rt)), desc = plain(descriptionOf(rt)), acct = plain(accountOf(rt));
               return (
                 <TableRow key={rt.id} className={due ? "bg-amber-50 dark:bg-amber-950/20" : ""}>
                   <TableCell className="font-medium max-w-0">
@@ -188,7 +187,6 @@ export function RecurringTransactionsContent({ projectId, onEnterTransaction }: 
                   <TruncCell text={accountsHitOf(rt)} />
                   <TruncCell text={desc} />
                   <TruncCell text={acct} className="text-muted-foreground" />
-                  <TruncCell text={ref} />
                   {!projectId && (
                     <TableCell className="max-w-0 truncate text-muted-foreground">
                       {rt.project_id ? (projectNames[rt.project_id] ?? "-") : "-"}
