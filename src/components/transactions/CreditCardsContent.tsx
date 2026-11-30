@@ -1,3 +1,4 @@
+import React from "react";
 import { useState, useCallback, useRef, useEffect } from "react";
 import { useUnsavedChangesContext } from "@/contexts/UnsavedChangesContext";
 import { Button } from "@/components/ui/button";
@@ -33,6 +34,31 @@ import { CreditCardSearchDialog } from "@/components/creditcards/CreditCardSearc
 import { useLots } from "@/hooks/useLots";
 import { MemorizeTransactionDialog } from "./MemorizeTransactionDialog";
 import { useRecurringTransactions, type RecurringTransaction, type RecurringTransactionLine } from "@/hooks/useRecurringTransactions";
+
+const fmtMoney = (n: number) =>
+  (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+// Shows the cost with commas when not editing; plain digits while typing.
+const CostInput = ({ value, onChange, className }: { value: string; onChange: (v: string) => void; className?: string }) => {
+  const [focused, setFocused] = React.useState(false);
+  const display = focused || value === '' ? value : fmtMoney(parseFloat(value));
+  return (
+    <Input
+      type="text"
+      inputMode="decimal"
+      value={display}
+      onFocus={() => setFocused(true)}
+      onBlur={() => {
+        setFocused(false);
+        const n = parseFloat(value);
+        onChange(isNaN(n) ? '' : (Math.round(n * 100) / 100).toFixed(2));
+      }}
+      onChange={(e) => onChange(e.target.value.replace(/[^0-9.\-]/g, ''))}
+      placeholder="0.00"
+      className={className}
+    />
+  );
+};
 
 interface CreditCardRow {
   id: string;
@@ -915,19 +941,16 @@ export function CreditCardsContent({ projectId, recurringTemplate, onClearTempla
                       <div className="col-span-1">
                         <div className="relative">
                           <span className="absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
-                          <Input
-                            type="number"
-                            step="0.01"
+                          <CostInput
                             value={row.amount}
-                            onChange={(e) => updateExpenseRow(row.id, { amount: e.target.value })}
-                            placeholder="0.00"
-                            className="h-10 pl-6 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            onChange={(value) => updateExpenseRow(row.id, { amount: value })}
+                            className="h-10 pl-6"
                           />
                         </div>
                       </div>
                       <div className="col-span-1">
                         <div className="h-10 flex items-center justify-end px-3 bg-muted rounded-md font-medium">
-                          ${total.toFixed(2)}
+                          ${fmtMoney(total)}
                         </div>
                       </div>
                       {showAddressColumn && (
@@ -1061,19 +1084,16 @@ export function CreditCardsContent({ projectId, recurringTemplate, onClearTempla
                       <div className="col-span-1">
                         <div className="relative">
                           <span className="absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
-                          <Input
-                            type="number"
-                            step="0.01"
+                          <CostInput
                             value={row.amount}
-                            onChange={(e) => updateJobCostRow(row.id, { amount: e.target.value })}
-                            placeholder="0.00"
-                            className="h-10 pl-6 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            onChange={(value) => updateJobCostRow(row.id, { amount: value })}
+                            className="h-10 pl-6"
                           />
                         </div>
                       </div>
                       <div className="col-span-1">
                         <div className="h-10 flex items-center justify-end px-3 bg-muted rounded-md font-medium">
-                          ${total.toFixed(2)}
+                          ${fmtMoney(total)}
                         </div>
                       </div>
                       {showAddressColumn && (
@@ -1146,7 +1166,7 @@ export function CreditCardsContent({ projectId, recurringTemplate, onClearTempla
           <div className="p-3 bg-muted border rounded-lg">
             <div className="flex justify-between items-center">
               <div className="text-base font-semibold">
-                Total: ${calculateTotal().toFixed(2)}
+                Total: ${fmtMoney(calculateTotal())}
               </div>
               {recurringEdit ? (
                 <div className="flex gap-2">
