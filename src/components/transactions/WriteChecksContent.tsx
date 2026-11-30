@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CostInput, fmtMoney } from "./MoneyCostInput";
 import { Label } from "@/components/ui/label";
 import { DateInputPicker } from "@/components/ui/date-input-picker";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -288,7 +289,7 @@ export function WriteChecksContent({ projectId, recurringTemplate, onClearTempla
     
     toast({
       title: "Row Split",
-      description: `Split $${totalValue.toFixed(2)} evenly across ${lots.length} addresses`,
+      description: `Split $${fmtMoney(totalValue)} evenly across ${lots.length} addresses`,
     });
   };
 
@@ -1420,19 +1421,16 @@ export function WriteChecksContent({ projectId, recurringTemplate, onClearTempla
                       <div className="col-span-1">
                         <div className="relative">
                           <span className="absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
-                          <Input
-                            type="number"
-                            step="0.01"
+                          <CostInput
                             value={row.amount}
-                            onChange={(e) => updateExpenseRow(row.id, "amount", e.target.value)}
-                            placeholder="0.00"
-                            className="h-10 pl-6 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            onChange={(value) => updateExpenseRow(row.id, "amount", value)}
+                            className="h-10 pl-6"
                           />
                         </div>
                       </div>
                       <div className="col-span-1">
                         <div className="h-10 flex items-center justify-end px-3 bg-muted rounded-md font-medium">
-                          ${((parseFloat(row.quantity || "0") || 0) * (parseFloat(row.amount || "0") || 0)).toFixed(2)}
+                          ${fmtMoney((parseFloat(row.quantity || "0") || 0) * (parseFloat(row.amount || "0") || 0))}
                         </div>
                       </div>
                       {showAddressColumn && (
@@ -1549,19 +1547,16 @@ export function WriteChecksContent({ projectId, recurringTemplate, onClearTempla
                       <div className="col-span-1">
                         <div className="relative">
                           <span className="absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
-                          <Input
-                            type="number"
-                            step="0.01"
+                          <CostInput
                             value={row.amount}
-                            onChange={(e) => updateJobCostRow(row.id, "amount", e.target.value)}
-                            placeholder="0.00"
-                            className="h-10 pl-6 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            onChange={(value) => updateJobCostRow(row.id, "amount", value)}
+                            className="h-10 pl-6"
                           />
                         </div>
                       </div>
                       <div className="col-span-1">
                         <div className="h-10 flex items-center justify-end px-3 bg-muted rounded-md font-medium">
-                          ${((parseFloat(row.quantity || "0") || 0) * (parseFloat(row.amount || "0") || 0)).toFixed(2)}
+                          ${fmtMoney((parseFloat(row.quantity || "0") || 0) * (parseFloat(row.amount || "0") || 0))}
                         </div>
                       </div>
                       {showAddressColumn && (
