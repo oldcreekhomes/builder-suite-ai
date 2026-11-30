@@ -28,6 +28,11 @@
     --accent-foreground: 240 5.9% 10%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
+    --refund-background: 152 81% 96%;
+    --refund-foreground: 163 88% 20%;
+    --refund-border: 149 80% 78%;
+    --refund-selected: 158 64% 32%;
+    --refund-selected-foreground: 0 0% 100%;
     --border: 240 5.9% 90%;
     --input: 240 5.9% 90%;
     --ring: 240 10% 3.9%;
@@ -84,6 +89,11 @@
     --accent-foreground: 0 0% 98%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 0% 98%;
+    --refund-background: 164 65% 10%;
+    --refund-foreground: 149 80% 78%;
+    --refund-border: 163 88% 20%;
+    --refund-selected: 158 64% 32%;
+    --refund-selected-foreground: 0 0% 100%;
     --border: 240 3.7% 15.9%;
     --input: 240 3.7% 15.9%;
     --ring: 240 4.9% 83.9%;
@@ -174,6 +184,16 @@
 }
 
 @layer utilities {
+  .refund-surface {
+    background-color: hsl(var(--refund-background));
+    color: hsl(var(--refund-foreground));
+    border-color: hsl(var(--refund-border));
+  }
+  .refund-toggle[data-state="on"] {
+    background-color: hsl(var(--refund-selected));
+    color: hsl(var(--refund-selected-foreground));
+  }
+
   .no-spinner::-webkit-outer-spin-button,
   .no-spinner::-webkit-inner-spin-button {
     -webkit-appearance: none;

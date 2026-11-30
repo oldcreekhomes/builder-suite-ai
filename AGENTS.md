@@ -18,3 +18,4 @@
 - Bill editing derives rates from saved allocations and uses shared `billLineMath` invoice-total grouping plus `billEditMath` cent-exact splits; metadata-only edits never redistribute amounts, and changed draft totals require explicit confirmation, preventing per-lot rates from becoming multiplied invoice totals.
 - Bill workflow counts (Review/Approved/Rejected) always include overdue bills; Overdue is an alert flag and an in-tab filter from `src/lib/billIssues.ts`, never its own stage, matching standard accounting systems.
 - Manage Bills and all three dashboards render bill counters through `BillAlertBadge`; one shared renderer keeps zero suppression, colors, and overdue click behavior synchronized.
+- Credit card refund presentation derives only from the form's transaction type and uses themed refund tokens; new, saved and recurring refunds remain visually consistent without changing posting logic.

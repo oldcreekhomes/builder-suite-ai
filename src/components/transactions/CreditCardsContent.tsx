@@ -11,7 +11,7 @@ import { DateInputPicker } from "@/components/ui/date-input-picker";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, ChevronLeft, ChevronRight, Trash2, CalendarIcon, Search, Lock, Divide } from "lucide-react";
+import { Plus, ChevronLeft, ChevronRight, Trash2, CalendarIcon, Search, Lock, Divide, Undo2 } from "lucide-react";
 import { AccountSearchInput } from "@/components/AccountSearchInput";
 import { CostCodeSearchInput } from "@/components/CostCodeSearchInput";
 import { JobSearchInput } from "@/components/JobSearchInput";
@@ -86,6 +86,7 @@ export function CreditCardsContent({ projectId, recurringTemplate, onClearTempla
   const showAddressColumn = lots.length > 1;
 
   const [transactionType, setTransactionType] = useState<'purchase' | 'refund'>('purchase');
+  const isRefund = transactionType === 'refund';
   const [transactionDate, setTransactionDate] = useState<Date>(new Date());
   const [creditCardAccount, setCreditCardAccount] = useState('');
   const [creditCardAccountId, setCreditCardAccountId] = useState('');
@@ -645,9 +646,12 @@ export function CreditCardsContent({ projectId, recurringTemplate, onClearTempla
       <TooltipProvider>
         <div className="space-y-6">
           {/* Header with Navigation */}
-          <div className="flex items-center justify-between border-b pb-4 mb-6">
-            <div className="flex items-center gap-4">
-              <h1 className="text-3xl font-bold">CREDIT CARD</h1>
+          <div className={cn("flex flex-wrap items-center justify-between gap-4 border-b pb-4 mb-6", isRefund && "refund-surface rounded-md border p-4")}>
+            <div className="flex flex-wrap items-center gap-4 min-w-0">
+              <h1 className="flex items-center gap-2 text-3xl font-bold">
+                {isRefund && <Undo2 className="h-6 w-6 shrink-0" aria-hidden="true" />}
+                {isRefund ? 'CREDIT CARD REFUND' : 'CREDIT CARD'}
+              </h1>
               
               {isTransactionLocked && (
                 <div className="flex items-center gap-2 px-3 py-1.5 bg-amber-50 border border-amber-200 rounded-md">
@@ -678,7 +682,7 @@ export function CreditCardsContent({ projectId, recurringTemplate, onClearTempla
                   <ToggleGroupItem 
                     value="refund"
                     disabled={isTransactionLocked}
-                    className="data-[state=on]:bg-background data-[state=on]:shadow-sm h-9"
+                    className="refund-toggle data-[state=on]:shadow-sm h-9"
                   >
                     Refund
                   </ToggleGroupItem>
@@ -1138,10 +1142,10 @@ export function CreditCardsContent({ projectId, recurringTemplate, onClearTempla
           </Tabs>
 
             {/* Footer with Total and Actions */}
-          <div className="p-3 bg-muted border rounded-lg">
-            <div className="flex justify-between items-center">
+          <div className={cn("p-3 border rounded-lg", isRefund ? "refund-surface" : "bg-muted")}>
+            <div className="flex flex-wrap justify-between items-center gap-3">
               <div className="text-base font-semibold">
-                Total: ${fmtMoney(calculateTotal())}
+                {isRefund ? 'Total Refund' : 'Total'}: ${fmtMoney(calculateTotal())}
               </div>
               {recurringEdit ? (
                 <div className="flex gap-2">
@@ -1156,7 +1160,7 @@ export function CreditCardsContent({ projectId, recurringTemplate, onClearTempla
                   <span className="text-sm font-medium">This transaction cannot be edited</span>
                 </div>
               ) : (
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
                     variant="outline"
