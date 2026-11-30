@@ -1,3 +1,4 @@
+import { groupBalanceSheetDetailLines } from "@/lib/groupBalanceSheetDetailLines";
 import { useState, useEffect, useRef } from "react";
 import { useQuery, keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -1123,6 +1124,13 @@ export function AccountDetailDialog({
           
           transactions.push(syntheticRow);
         });
+      }
+
+      // Balance sheet accounts carry no address: show one row per entry + description.
+      if (accountType === 'asset' || accountType === 'liability' || accountType === 'equity') {
+        const grouped = groupBalanceSheetDetailLines(transactions);
+        transactions.length = 0;
+        transactions.push(...grouped);
       }
 
       // Fully deterministic sort: date, then created_at, then journal_entry_id, then line_id

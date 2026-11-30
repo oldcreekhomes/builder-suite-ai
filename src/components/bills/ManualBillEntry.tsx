@@ -91,6 +91,8 @@ export function ManualBillEntry() {
   const { createBill } = useBills();
   const { lots } = useLots(projectId);
   const showAddressColumn = lots.length > 1;
+  // Addresses belong only to job-cost lines; account lines never carry or split by an address.
+  const showAccountAddressColumn = false;
   const { checkDuplicate } = useReferenceNumberValidation();
   // Use vendorId (UUID) for PO selection logic
   const showPOSelection = useShouldShowPOSelection(projectId, vendorId);
@@ -508,7 +510,7 @@ export function ManualBillEntry() {
           line_type: 'expense' as const,
           account_id: row.accountId || undefined,
           project_id: row.projectId || projectId || undefined,
-          lot_id: row.lotId || singleLotId || undefined,
+          lot_id: undefined,
           purchase_order_id: sanitizePoId(row.purchaseOrderId),
           purchase_order_line_id: sanitizePoId(row.purchaseOrderLineId),
           quantity: parseFloat(row.quantity) || 1,
@@ -1019,23 +1021,23 @@ export function ManualBillEntry() {
               <div className="border rounded-lg overflow-hidden w-full">
                 <div className={cn(
                   "grid gap-2 p-3 bg-muted font-medium text-sm w-full", 
-                  showAddressColumn ? "grid-cols-25" : "grid-cols-20"
+                  showAccountAddressColumn ? "grid-cols-25" : "grid-cols-20"
                 )}>
                   <div className="col-span-5">Account</div>
                   <div className="col-span-5">Description</div>
                   <div className="col-span-2">Quantity</div>
                   <div className="col-span-2">Cost</div>
                   <div className="col-span-2">Total</div>
-                  {showAddressColumn && <div className="col-span-3">Address</div>}
-                  <div className={showAddressColumn ? "col-span-4" : "col-span-3"}>Purchase Order</div>
-                  {showAddressColumn && <div className="col-span-1"></div>}
+                  {showAccountAddressColumn && <div className="col-span-3">Address</div>}
+                  <div className={showAccountAddressColumn ? "col-span-4" : "col-span-3"}>Purchase Order</div>
+                  {showAccountAddressColumn && <div className="col-span-1"></div>}
                   <div className="col-span-1 text-right">Action</div>
                 </div>
 
                 {expenseRows.map((row) => (
                   <div key={row.id} className={cn(
                     "grid gap-2 p-3 border-t w-full", 
-                    showAddressColumn ? "grid-cols-25" : "grid-cols-20"
+                    showAccountAddressColumn ? "grid-cols-25" : "grid-cols-20"
                   )}>
                     <div className="col-span-5">
                       <AccountSearchInput
@@ -1086,7 +1088,7 @@ export function ManualBillEntry() {
                         ${((parseFloat(row.quantity) || 0) * (parseFloat(row.amount) || 0)).toFixed(2)}
                       </div>
                     </div>
-                    {showAddressColumn && (
+                    {showAccountAddressColumn && (
                       <div className="col-span-3">
                         <Select
                           value={row.lotId || ''}
@@ -1105,7 +1107,7 @@ export function ManualBillEntry() {
                         </Select>
                       </div>
                     )}
-                    <div className={showAddressColumn ? "col-span-4" : "col-span-3"}>
+                    <div className={showAccountAddressColumn ? "col-span-4" : "col-span-3"}>
                       <POSelectionDropdown
                         projectId={projectId}
                         vendorId={vendorId}
@@ -1117,7 +1119,7 @@ export function ManualBillEntry() {
                         }}
                       />
                     </div>
-                    {showAddressColumn && (
+                    {showAccountAddressColumn && (
                       <div className="col-span-1 flex items-center justify-center">
                         <TooltipProvider>
                           <Tooltip>

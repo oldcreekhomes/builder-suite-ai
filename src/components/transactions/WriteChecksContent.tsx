@@ -184,6 +184,8 @@ export function WriteChecksContent({ projectId, recurringTemplate, onClearTempla
   const { costCodes } = useCostCodeSearch();
   const { lots } = useLots(projectId);
   const showAddressColumn = lots.length > 1;
+  // Addresses belong only to job-cost lines; account lines never carry or split by an address.
+  const showAccountAddressColumn = false;
   const {
     settings,
     getNextCheckNumber,
@@ -741,7 +743,7 @@ export function WriteChecksContent({ projectId, recurringTemplate, onClearTempla
           project_id: row.projectId || undefined,
           amount: amountOfRow(row),
           memo: row.memo || undefined,
-          lot_id: row.lotId || undefined
+          lot_id: undefined
         }))
     ];
 
@@ -880,7 +882,7 @@ export function WriteChecksContent({ projectId, recurringTemplate, onClearTempla
           project_id: row.projectId || undefined,
           amount: amountOfRow(row),
           memo: row.memo || undefined,
-          lot_id: row.lotId || undefined
+          lot_id: undefined
         }))
     ];
 
@@ -1057,7 +1059,7 @@ export function WriteChecksContent({ projectId, recurringTemplate, onClearTempla
           project_id: row.projectId || undefined,
           amount: amountOfRow(row),
           memo: row.memo || undefined,
-          lot_id: row.lotId || undefined
+          lot_id: undefined
         }))
     ];
 
@@ -1164,7 +1166,7 @@ export function WriteChecksContent({ projectId, recurringTemplate, onClearTempla
       line_type: type,
       ...(type === "job_cost" ? { cost_code_id: r.accountId } : { account_id: r.accountId }),
       project_id: r.projectId,
-      lot_id: r.lotId,
+      lot_id: type === "job_cost" ? r.lotId : undefined,
       quantity: parseFloat(r.quantity || "1") || 1,
       amount: parseFloat(r.amount) || 0,
       memo: r.memo,
@@ -1375,11 +1377,11 @@ export function WriteChecksContent({ projectId, recurringTemplate, onClearTempla
                 <div className="border rounded-lg overflow-visible">
                   <div className="grid grid-cols-12 gap-2 p-3 bg-muted font-medium text-sm">
                     <div className="col-span-3">Account</div>
-                    <div className={showAddressColumn ? "col-span-4" : "col-span-5"}>Description</div>
+                    <div className={showAccountAddressColumn ? "col-span-4" : "col-span-5"}>Description</div>
                     <div className="col-span-1">Quantity</div>
                     <div className="col-span-1">Cost</div>
                     <div className="col-span-1">Total</div>
-                    {showAddressColumn && <div className="col-span-1">Address</div>}
+                    {showAccountAddressColumn && <div className="col-span-1">Address</div>}
                     <div className="col-span-1 text-center">Action</div>
                   </div>
 
@@ -1400,7 +1402,7 @@ export function WriteChecksContent({ projectId, recurringTemplate, onClearTempla
                           className={cn("h-10", rowErrors[row.id] && "border-red-500 border-2")}
                         />
                       </div>
-                      <div className={showAddressColumn ? "col-span-4" : "col-span-5"}>
+                      <div className={showAccountAddressColumn ? "col-span-4" : "col-span-5"}>
                         <Input
                           value={row.memo}
                           onChange={(e) => updateExpenseRow(row.id, "memo", e.target.value)}
@@ -1433,7 +1435,7 @@ export function WriteChecksContent({ projectId, recurringTemplate, onClearTempla
                           ${fmtMoney((parseFloat(row.quantity || "0") || 0) * (parseFloat(row.amount || "0") || 0))}
                         </div>
                       </div>
-                      {showAddressColumn && (
+                      {showAccountAddressColumn && (
                         <div className="col-span-1">
                           <Select
                             value={row.lotId || ""}
@@ -1453,7 +1455,7 @@ export function WriteChecksContent({ projectId, recurringTemplate, onClearTempla
                         </div>
                       )}
                       <div className="col-span-1 flex justify-center items-center gap-1">
-                        {showAddressColumn && (
+                        {showAccountAddressColumn && (
                           <TooltipProvider>
                             <Tooltip>
                               <TooltipTrigger asChild>
@@ -1796,7 +1798,7 @@ export function WriteChecksContent({ projectId, recurringTemplate, onClearTempla
             line_type: "expense" as const,
             account_id: r.accountId,
             project_id: r.projectId,
-            lot_id: r.lotId,
+            lot_id: undefined,
             quantity: parseFloat(r.quantity || "1") || 1,
             amount: parseFloat(r.amount) || 0,
             memo: r.memo,

@@ -118,6 +118,8 @@ export function MakeDepositsContent({ projectId, activeTab: parentActiveTab }: M
   const { costCodes } = useCostCodeSearch();
   const { lots } = useLots(projectId);
   const showAddressColumn = lots.length > 1;
+  // Addresses belong only to job-cost lines; account lines never carry or split by an address.
+  const showAccountAddressColumn = false;
 
   // Track initial state for unsaved changes detection
   const initialFormStateRef = useRef<string>("");
@@ -766,7 +768,7 @@ export function MakeDepositsContent({ projectId, activeTab: parentActiveTab }: M
           line_type: 'revenue' as const,
           account_id: row.accountId!,
           project_id: row.projectId || projectId || undefined,
-          lot_id: row.lotId || undefined,
+          lot_id: undefined,
           amount: amountOfRow(row),
           memo: row.memo || undefined
         }));
@@ -1084,11 +1086,11 @@ export function MakeDepositsContent({ projectId, activeTab: parentActiveTab }: M
               <div className="border rounded-lg overflow-visible">
                 <div className="grid grid-cols-12 gap-2 p-3 bg-muted font-medium text-sm">
                   <div className="col-span-3">Account</div>
-                  <div className={showAddressColumn ? "col-span-4" : "col-span-5"}>Description</div>
+                  <div className={showAccountAddressColumn ? "col-span-4" : "col-span-5"}>Description</div>
                   <div className="col-span-1">Quantity</div>
                   <div className="col-span-1">Cost</div>
                   <div className="col-span-1">Total</div>
-                  {showAddressColumn && <div className="col-span-1">Address</div>}
+                  {showAccountAddressColumn && <div className="col-span-1">Address</div>}
                   <div className="col-span-1 text-center">Action</div>
                 </div>
 
@@ -1112,7 +1114,7 @@ export function MakeDepositsContent({ projectId, activeTab: parentActiveTab }: M
                         className="h-10"
                       />
                     </div>
-                    <div className={showAddressColumn ? "col-span-4" : "col-span-5"}>
+                    <div className={showAccountAddressColumn ? "col-span-4" : "col-span-5"}>
                       <Input
                         value={row.memo}
                         onChange={(e) => updateOtherRow(row.id, "memo", e.target.value)}
@@ -1145,7 +1147,7 @@ export function MakeDepositsContent({ projectId, activeTab: parentActiveTab }: M
                         ${fmtMoney((parseFloat(row.quantity || "0") || 0) * (parseFloat(row.amount || "0") || 0))}
                       </div>
                     </div>
-                    {showAddressColumn && (
+                    {showAccountAddressColumn && (
                       <div className="col-span-1">
                         <Select
                           value={row.lotId || ""}
@@ -1165,7 +1167,7 @@ export function MakeDepositsContent({ projectId, activeTab: parentActiveTab }: M
                       </div>
                     )}
                     <div className="col-span-1 flex justify-center items-center gap-1">
-                      {showAddressColumn && (
+                      {showAccountAddressColumn && (
                         <Button
                           type="button"
                           onClick={() => splitRowEvenly(row.id, 'other')}

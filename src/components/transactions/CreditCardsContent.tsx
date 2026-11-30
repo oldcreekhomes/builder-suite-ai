@@ -84,6 +84,8 @@ export function CreditCardsContent({ projectId, recurringTemplate, onClearTempla
   const { isDateLocked, latestClosedDate } = useClosedPeriodCheck(projectId);
   const { lots } = useLots(projectId);
   const showAddressColumn = lots.length > 1;
+  // Addresses belong only to job-cost lines; account lines never carry or split by an address.
+  const showAccountAddressColumn = false;
 
   const [transactionType, setTransactionType] = useState<'purchase' | 'refund'>('purchase');
   const isRefund = transactionType === 'refund';
@@ -395,7 +397,7 @@ export function CreditCardsContent({ projectId, recurringTemplate, onClearTempla
           project_id: projectId,
           amount,
           memo: row.memo,
-          lot_id: row.lotId,
+          lot_id: undefined,
         });
       }
     });
@@ -606,7 +608,7 @@ export function CreditCardsContent({ projectId, recurringTemplate, onClearTempla
         line_type: "expense" as const,
         account_id: r.accountId,
         project_id: r.projectId,
-        lot_id: r.lotId,
+        lot_id: undefined,
         quantity: parseFloat(r.quantity || "1") || 1,
         amount: parseFloat(r.amount) || 0,
         memo: r.memo,
@@ -864,11 +866,11 @@ export function CreditCardsContent({ projectId, recurringTemplate, onClearTempla
               <div className="border rounded-lg overflow-visible">
                 <div className="grid grid-cols-12 gap-2 p-3 bg-muted font-medium text-sm">
                   <div className="col-span-3">Account</div>
-                  <div className={showAddressColumn ? "col-span-4" : "col-span-5"}>Description</div>
+                  <div className={showAccountAddressColumn ? "col-span-4" : "col-span-5"}>Description</div>
                   <div className="col-span-1">Quantity</div>
                   <div className="col-span-1">Cost</div>
                   <div className="col-span-1">Total</div>
-                  {showAddressColumn && <div className="col-span-1">Address</div>}
+                  {showAccountAddressColumn && <div className="col-span-1">Address</div>}
                   <div className="col-span-1 text-center">Action</div>
                 </div>
 
@@ -899,7 +901,7 @@ export function CreditCardsContent({ projectId, recurringTemplate, onClearTempla
                           className="h-10"
                         />
                       </div>
-                      <div className={showAddressColumn ? "col-span-4" : "col-span-5"}>
+                      <div className={showAccountAddressColumn ? "col-span-4" : "col-span-5"}>
                         <Input
                           value={row.memo || ''}
                           onChange={(e) => updateExpenseRow(row.id, { memo: e.target.value })}
@@ -932,7 +934,7 @@ export function CreditCardsContent({ projectId, recurringTemplate, onClearTempla
                           ${fmtMoney(total)}
                         </div>
                       </div>
-                      {showAddressColumn && (
+                      {showAccountAddressColumn && (
                         <div className="col-span-1">
                           <Select
                             value={row.lotId || ""}
@@ -952,7 +954,7 @@ export function CreditCardsContent({ projectId, recurringTemplate, onClearTempla
                         </div>
                       )}
                       <div className="col-span-1 flex justify-center items-center gap-1">
-                        {showAddressColumn && (
+                        {showAccountAddressColumn && (
                           <TooltipProvider>
                             <Tooltip>
                               <TooltipTrigger asChild>

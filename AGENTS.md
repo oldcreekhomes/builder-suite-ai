@@ -19,3 +19,4 @@
 - Bill workflow counts (Review/Approved/Rejected) always include overdue bills; Overdue is an alert flag and an in-tab filter from `src/lib/billIssues.ts`, never its own stage, matching standard accounting systems.
 - Manage Bills and all three dashboards render bill counters through `BillAlertBadge`; one shared renderer keeps zero suppression, colors, and overdue click behavior synchronized.
 - Credit card refund presentation derives only from the form's transaction type and uses themed refund tokens; new, saved and recurring refunds remain visually consistent without changing posting logic.
+- Addresses (lots) attach only to job-cost lines; account/expense lines save with no lot and Account Detail groups balance sheet lines per entry + description via `src/lib/groupBalanceSheetDetailLines.ts`, so balance sheet items never split by address.
