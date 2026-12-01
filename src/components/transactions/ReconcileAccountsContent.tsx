@@ -14,6 +14,7 @@ import { useProject } from "@/hooks/useProject";
 import { useBankReconciliation, AllocationBreakdown, InvoiceBreakdown } from "@/hooks/useBankReconciliation";
 import { useUndoReconciliationPermissions } from "@/hooks/useUndoReconciliationPermissions";
 import { format, addMonths, endOfMonth } from "date-fns";
+import { resolveInProgressStatementDate } from "@/lib/reconciliationStatementDate";
 import { formatDateSafe } from "@/utils/dateOnly";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -1087,20 +1088,14 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
       beginningBalanceRef.current = String(correctBeginningBalance);
       
       // Parse without timezone shift - creates local midnight
-      if (inProgressReconciliation.statement_date) {
-        const [year, month, day] = inProgressReconciliation.statement_date.split('-').map(Number);
-        const restoredDate = new Date(year, month - 1, day);
+      const restoredDate = resolveInProgressStatementDate(inProgressReconciliation.statement_date, lastCompleted?.statement_date);
+      if (restoredDate) {
         setStatementDate(restoredDate);
         statementDateRef.current = restoredDate;
-        setHideTransactionsAfterDate(restoredDate); // Also set hide date
-      } else if (lastCompleted) {
-        // Calculate default from last completed if no saved statement date
-        const [lcYear, lcMonth, lcDay] = lastCompleted.statement_date.split('-').map(Number);
-        const lastCompletedLocal = new Date(lcYear, lcMonth - 1, lcDay);
-        const defaultDate = endOfMonth(addMonths(lastCompletedLocal, 1));
-        setStatementDate(defaultDate);
-        statementDateRef.current = defaultDate;
-        setHideTransactionsAfterDate(defaultDate);
+        setHideTransactionsAfterDate(restoredDate);
+        if (inProgressReconciliation.statement_date && restoredDate.getTime() !== new Date(inProgressReconciliation.statement_date + 'T00:00:00').getTime()) {
+          hasUnsavedChangesRef.current = true;
+        }
       }
       
       const restoredEndingBalance = String(inProgressReconciliation.statement_ending_balance ?? "");
