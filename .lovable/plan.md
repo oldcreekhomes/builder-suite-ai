@@ -7,7 +7,7 @@
 ## 1. Choose which jobs show on Cash Position
 - Each job's settings get a new switch, "Show on Cash Position", on by default.
 - Turn it off and that job disappears from Cash Position on every dashboard and stops counting in the totals and the Negative count.
-- I'll turn it off for the jobs you name.
+- You (or anyone with permission) control it from the job settings; I only build the switch. To start, Glen Way and Waterloo Farm can be switched off by you once it ships.
 
 ## 2. Link bank accounts yourself
 - Each job's settings get a "Live bank account" picker that lists every signed-in bank account by bank, name and last 4 digits, with its current balance.
