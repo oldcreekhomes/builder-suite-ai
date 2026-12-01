@@ -1,3 +1,4 @@
+import { BillsSearchInput } from "./BillsSearchInput";
 import { BillAlertBadge, type BillAlertType } from "@/components/accounting/BillAlertBadge";
 import { useState, useCallback, useEffect, ReactNode, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -84,6 +85,8 @@ export function BillsApprovalTabs({ projectId, projectIds, reviewOnly = false, o
   const [activeTab, setActiveTab] = useState(initialTab === 'late' ? 'review' : initialTab);
   const [overdueOnly, setOverdueOnly] = useState(searchParams.get('overdue') === '1' || initialTab === 'late');
   const [searchQuery, setSearchQuery] = useState("");
+  const searchQueryRef = useRef(searchQuery);
+  searchQueryRef.current = searchQuery;
   const [dueDateFilter, setDueDateFilter] = useState<"all" | "due-on-or-before">("all");
   const [filterDate, setFilterDate] = useState<Date | undefined>(new Date());
   const { toast } = useToast();
@@ -1012,15 +1015,7 @@ const overdueToggle = (
       onHeaderActionChange(
         <div className="flex items-center gap-2">
         {activeTab === 'review' && overdueToggle}
-        <div className="relative w-64">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-          <Input
-            placeholder="Search bills..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9 h-9"
-          />
-        </div>
+        <BillsSearchInput value={searchQueryRef.current} onSearchChange={setSearchQuery} />
         </div>
       );
     } else if (activeTab === 'approve') {
@@ -1064,15 +1059,7 @@ const overdueToggle = (
               </div>
             </RadioGroup>
           </div>
-          <div className="relative w-64">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-            <Input
-              placeholder="Search bills..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 h-9"
-            />
-          </div>
+          <BillsSearchInput value={searchQueryRef.current} onSearchChange={setSearchQuery} />
         </div>
       );
     } else if (activeTab === 'upload') {
@@ -1100,7 +1087,7 @@ const overdueToggle = (
     }
 
     return () => onHeaderActionChange(null);
-  }, [onHeaderActionChange, activeTab, overdueOnly, searchQuery, dueDateFilter, filterDate, handleExtractionStart, handleExtractionComplete, batchBills.length, selectedBillIds.size, isSubmitting]);
+  }, [onHeaderActionChange, activeTab, overdueOnly, dueDateFilter, filterDate, handleExtractionStart, handleExtractionComplete, batchBills.length, selectedBillIds.size, isSubmitting]);
 
   return (
     <>
