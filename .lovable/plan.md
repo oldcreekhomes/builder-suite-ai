@@ -6,9 +6,8 @@
 - The bank balance and the book balance are about $39K apart, so 1015.1 may be a different real bank account than ...5398.
 
 ## Steps
-1. You confirm whether ...5398 is the account that 1015.1 tracks.
-2. If yes, I switch the link to book account 1015.1, and the green dot and the $10,248.33 live balance appear.
-3. If no, 228 South Washington needs its own bank sign-in for the account behind 1015.1. I can't do that part for you.
+1. Confirmed: ...5398 is the 1015.1 account.
+2. I switch the link to book account 1015.1, and the green dot and the $10,248.33 live balance appear.
 
 ## Technical details
 - Data change only: update `bank_connection_accounts.account_id` for mask 5398 to the 1015.1 account. No code changes.
