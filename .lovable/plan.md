@@ -6,7 +6,7 @@
 - Six Capital One accounts are signed in but not assigned to any job: ...4155 ($1,710.00), ...4161 ($2,032.15), ...4170 ($4,092.81), ...4176 ($558.08), ...6280 ($129,140.50), ...6286 ($1,074.91). Oceanwatch is most likely ...6280, which would explain the gap of more than $100K.
 
 ## Steps
-1. You confirm which account goes with each job (for example, Oceanwatch = ...6280 and Longview = ...4176).
+1. Confirmed: Oceanwatch = ...6280, 126 Longview = ...4176.
 2. I link both accounts to their job and to book account 1015 Capital One, so the green dot and the live balance show up.
 3. Refresh and check that both rows match the bank.
 
