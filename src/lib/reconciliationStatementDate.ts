@@ -11,15 +11,16 @@ export function nextStatementDate(lastCompletedDate: string): Date {
 }
 
 /**
- * Statement date to show for an in-progress reconciliation. A saved date that
- * skips past the next month-end is replaced with the next month-end.
+ * Statement date to show for an in-progress reconciliation. A saved date after the
+ * last completed reconciliation is kept (months may be combined); otherwise
+ * the next month-end is used.
  */
 export function resolveInProgressStatementDate(saved: string | null | undefined, lastCompletedDate: string | null | undefined): Date | null {
   if (lastCompletedDate) {
     const next = nextStatementDate(lastCompletedDate);
     if (!saved) return next;
     const s = parseLocal(saved);
-    return s.getTime() === next.getTime() ? s : next;
+    return s.getTime() > parseLocal(lastCompletedDate).getTime() ? s : next;
   }
   return saved ? parseLocal(saved) : null;
 }

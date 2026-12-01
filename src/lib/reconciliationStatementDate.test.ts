@@ -8,8 +8,11 @@ describe("reconciliation statement date", () => {
   it("defaults to end of the month after last completed", () => {
     expect(ymd(nextStatementDate("2026-09-30"))).toBe("2026-10-31");
   });
-  it("replaces an in-progress date that skips a month", () => {
-    expect(ymd(resolveInProgressStatementDate("2026-11-30", "2026-09-30"))).toBe("2026-10-31");
+  it("keeps an in-progress date that combines two months", () => {
+    expect(ymd(resolveInProgressStatementDate("2026-11-30", "2026-09-30"))).toBe("2026-11-30");
+  });
+  it("replaces an in-progress date on or before last completed", () => {
+    expect(ymd(resolveInProgressStatementDate("2026-09-30", "2026-09-30"))).toBe("2026-10-31");
   });
   it("keeps a correct in-progress date", () => {
     expect(ymd(resolveInProgressStatementDate("2026-10-31", "2026-09-30"))).toBe("2026-10-31");

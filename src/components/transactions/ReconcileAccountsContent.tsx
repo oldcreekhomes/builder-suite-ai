@@ -1300,17 +1300,32 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
 
 <div className="lg:col-span-2">
             <Label>Statement Date</Label>
-            <Button
-              variant="outline"
-              disabled
-              className={cn(
-                "w-full justify-start text-left font-normal mt-1",
-                !statementDate && "text-muted-foreground"
-              )}
-            >
-              <CalendarIcon className="mr-2 h-4 w-4" />
-              {statementDate ? format(statementDate, "PP") : "Pick a date"}
-            </Button>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  disabled={!selectedBankAccountId || isReconciliationMode}
+                  className={cn(
+                    "w-full justify-start text-left font-normal mt-1",
+                    !statementDate && "text-muted-foreground"
+                  )}
+                >
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {statementDate ? format(statementDate, "PP") : "Pick a date"}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="single"
+                  selected={statementDate}
+                  defaultMonth={statementDate}
+                  onSelect={(d) => { if (d) { setStatementDate(d); hasUnsavedChangesRef.current = true; } }}
+                  disabled={(d) => (lastCompletedDate ? d <= lastCompletedDate : false)}
+                  initialFocus
+                  className={cn("p-3 pointer-events-auto")}
+                />
+              </PopoverContent>
+            </Popover>
           </div>
 
           <div className="lg:col-span-2">
