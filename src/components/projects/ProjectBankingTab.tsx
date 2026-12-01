@@ -88,6 +88,7 @@ export function ProjectBankingTab({ projectId }: { projectId: string; onSaved?: 
         <Switch id="show-cash-position" checked={show} onCheckedChange={onToggleShow} disabled={saving} />
       </div>
 
+      {show && (
       <div className="space-y-2">
         <Label>Live bank account</Label>
         <p className="text-xs text-muted-foreground">Cash Position shows this account's live bank balance for the job</p>
@@ -107,6 +108,7 @@ export function ProjectBankingTab({ projectId }: { projectId: string; onSaved?: 
           <p className="text-xs text-muted-foreground">No banks connected yet. Use Add Bank on Cash Position first.</p>
         )}
       </div>
+      )}
 
     </div>
   );
