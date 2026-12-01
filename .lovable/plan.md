@@ -1,22 +1,24 @@
-# Cash Position: hide jobs and link banks yourself
+# Banking access and a project Banking tab
 
-## Where things stand
-- 228 S Washington is linked correctly now: same job, same book account (1015.1). Your screenshot was taken a few seconds after the change, before the screen refreshed. Refresh the page and the green dot should appear.
-- Today a bank account can only be linked to a job by a backend change. The Add Bank button signs you into the bank, but there's no screen for assigning its accounts to jobs.
+Everything below is separate for each builder (Old Creek Homes and others). Each builder sees and changes only its own jobs, bank accounts and employees.
 
-## 1. Choose which jobs show on Cash Position
-- Each job's settings get a new switch, "Show on Cash Position", on by default.
-- Turn it off and that job disappears from Cash Position on every dashboard and stops counting in the totals and the Negative count.
-- You (or anyone with permission) control it from the job settings; I only build the switch. To start, Glen Way and Waterloo Farm can be switched off by you once it ships.
+## 1. Employee access: new Banking section
+- Add a "Banking" section to the employee access screen, placed alphabetically between Apartments and Budgets.
+- Move "Connect Bank Accounts" from Accounting into Banking, and rename it "Manage Banking". New description: "Connect banks, link bank accounts to jobs, and choose which jobs show on Cash Position".
+- It stays off by default for everyone, owners included, and only an owner can turn it on. That matches the existing rule. People who already have it on keep it.
 
-## 2. Link bank accounts yourself
-- Each job's settings get a "Live bank account" picker that lists every signed-in bank account by bank, name and last 4 digits, with its current balance.
-- Choosing one links it to that job's bank book account, the one Cash Position shows for that job, so the green dot appears right away. Choosing "None" unlinks it.
-- An account already used by another job is marked "Used by <job>", so one account can't feed two jobs by mistake.
-- Only people with the existing "Connect bank accounts" permission can change it. Everyone else sees it read-only with the red lock.
+## 2. Edit Project: new Banking tab
+- Add a fourth tab, "Banking", next to Project Details, Chart of Accounts and Notifications.
+- People without Manage Banking don't see the tab at all.
+- The tab has two settings:
+  - A) "Show on Cash Position": a switch, on by default for every job, new and existing. Turn it off and the job disappears from Cash Position on every dashboard and drops out of the totals and the Negative count.
+  - B) "Live bank account": a picker listing this builder's signed-in bank accounts by bank, name, last 4 digits and current balance, plus a "None" option. Choosing one links it to the job's bank account in the books, so the green dot and live balance show right away. An account already linked to another job shows as "Used by <job>".
+- Once this is built, you switch off 10300 Glen Way and 7659 Waterloo Farm yourself. I won't change them.
 
 ## Technical details
-- New column `projects.show_in_cash_position boolean not null default true`. `get_project_cash_position` (or `scopeCashPositionRows`) skips jobs where it's false.
-- Picker updates `bank_connection_accounts.project_id/account_id`, with the account set to the job's default bank account (`project_default_bank_accounts`). It clears any other row already pointing at that project + account first.
-- Write access: an RLS update policy on `bank_connection_accounts` for tenant users with `can_connect_bank_accounts`; the token column stays withheld.
-- Invalidate the `bank-connection-accounts` and `project-cash-position` queries after saving.
+- Migration: `projects.show_in_cash_position boolean not null default true`. `get_project_cash_position` excludes rows where it's false.
+- Migration: an RLS update policy on `bank_connection_accounts` limited to the caller's `home_builder_id` and requiring `can_connect_bank_accounts = true`, so only `project_id/account_id` are client-updatable. The token column stays withheld.
+- Picker save: clear other rows for the same builder that point at this project and book account, then set `project_id` and `account_id` (the job's default bank account from `project_default_bank_accounts`).
+- The Edit Project dialog gets the Banking tab, gated by `preferences.can_connect_bank_accounts`. Invalidate the `project-cash-position` and `bank-connection-accounts` queries after saving.
+- `EmployeeAccessPreferences.tsx`: move the toggle into a new alphabetical Banking group. Same column, so there's no data change.
+- Add a test that a job with `show_in_cash_position = false` is excluded from the rows and totals.
