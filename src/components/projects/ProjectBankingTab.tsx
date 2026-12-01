@@ -3,7 +3,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 
@@ -12,7 +11,7 @@ const fmt = (n: number | null) =>
   n == null ? "" : Number(n).toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** Project-level banking: Cash Position visibility and the live bank account link. */
-export function ProjectBankingTab({ projectId, onSaved }: { projectId: string; onSaved?: () => void }) {
+export function ProjectBankingTab({ projectId }: { projectId: string; onSaved?: () => void }) {
   const queryClient = useQueryClient();
   const { data, isLoading } = useQuery({
     queryKey: ["project-banking", projectId],
@@ -47,20 +46,34 @@ export function ProjectBankingTab({ projectId, onSaved }: { projectId: string; o
     setLinked(data.accounts.find((a) => a.project_id === projectId)?.id ?? NONE);
   }, [data, projectId]);
 
-  const save = async () => {
+  const persist = async (nextShow: boolean, nextLinked: string, rollback: () => void) => {
     setSaving(true);
     const { error } = await (supabase.rpc as any)("set_project_banking", {
       p_project_id: projectId,
-      p_show: show,
-      p_bank_account_row_id: linked === NONE ? null : linked,
+      p_show: nextShow,
+      p_bank_account_row_id: nextLinked === NONE ? null : nextLinked,
     });
     setSaving(false);
-    if (error) return toast.error(error.message);
-    toast.success("Banking settings saved");
+    if (error) {
+      rollback();
+      return toast.error(error.message);
+    }
+    toast.success("Saved");
     ["project-banking", "project-cash-position", "bank-connection-accounts", "projects"].forEach((k) =>
       queryClient.invalidateQueries({ queryKey: [k] }),
     );
-    onSaved?.();
+  };
+
+  const onToggleShow = (v: boolean) => {
+    const prev = show;
+    setShow(v);
+    persist(v, linked, () => setShow(prev));
+  };
+
+  const onChangeLinked = (v: string) => {
+    const prev = linked;
+    setLinked(v);
+    persist(show, v, () => setLinked(prev));
   };
 
   if (isLoading || !data) return <p className="text-sm text-muted-foreground py-4">Loading…</p>;
@@ -72,13 +85,13 @@ export function ProjectBankingTab({ projectId, onSaved }: { projectId: string; o
           <Label htmlFor="show-cash-position" className="text-sm font-normal cursor-pointer">Show on Cash Position</Label>
           <p className="text-xs text-muted-foreground">Include this job on Cash Position and its totals on every dashboard</p>
         </div>
-        <Switch id="show-cash-position" checked={show} onCheckedChange={setShow} />
+        <Switch id="show-cash-position" checked={show} onCheckedChange={onToggleShow} disabled={saving} />
       </div>
 
       <div className="space-y-2">
         <Label>Live bank account</Label>
         <p className="text-xs text-muted-foreground">Cash Position shows this account's live bank balance for the job</p>
-        <Select value={linked} onValueChange={setLinked}>
+        <Select value={linked} onValueChange={onChangeLinked} disabled={saving}>
           <SelectTrigger aria-label="Live bank account"><SelectValue /></SelectTrigger>
           <SelectContent className="z-[100] bg-popover">
             <SelectItem value={NONE}>None</SelectItem>
@@ -95,9 +108,6 @@ export function ProjectBankingTab({ projectId, onSaved }: { projectId: string; o
         )}
       </div>
 
-      <div className="flex justify-end">
-        <Button onClick={save} disabled={saving}>{saving ? "Saving…" : "Save Banking"}</Button>
-      </div>
     </div>
   );
 }
