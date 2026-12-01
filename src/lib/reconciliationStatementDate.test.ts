@@ -1,4 +1,5 @@
-import { describe, it, expect } from "vitest";
+// @ts-ignore - bun's built-in test runner
+import { describe, it, expect } from "bun:test";
 import { nextStatementDate, resolveInProgressStatementDate } from "./reconciliationStatementDate";
 
 const ymd = (d: Date | null) => d && `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
