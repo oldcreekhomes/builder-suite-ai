@@ -20,6 +20,8 @@ import { LotManagementSection } from "@/components/LotManagementSection";
 import { useUserRole } from "@/hooks/useUserRole";
 import { ProjectAccountsTab } from "@/components/ProjectAccountsTab";
 import { ProjectNotificationsMatrix } from "@/components/projects/ProjectNotificationsMatrix";
+import { ProjectBankingTab } from "@/components/projects/ProjectBankingTab";
+import { useNotificationPreferences } from "@/hooks/useNotificationPreferences";
 import { SERVICE_AREA_OPTIONS, normalizeServiceArea } from "@/lib/serviceArea";
 
 interface EditProjectDialogProps {
@@ -31,6 +33,8 @@ interface EditProjectDialogProps {
 export function EditProjectDialog({ project, open, onOpenChange }: EditProjectDialogProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { preferences } = useNotificationPreferences();
+  const canManageBanking = !!preferences?.can_connect_bank_accounts;
   const { users, isLoading: usersLoading } = useCompanyUsers();
   const { isOwner } = useUserRole();
   
@@ -113,10 +117,11 @@ export function EditProjectDialog({ project, open, onOpenChange }: EditProjectDi
         </DialogHeader>
         
         <Tabs defaultValue="details">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className={`grid w-full ${canManageBanking ? "grid-cols-4" : "grid-cols-3"}`}>
             <TabsTrigger value="details">Project Details</TabsTrigger>
             <TabsTrigger value="accounts">Chart of Accounts</TabsTrigger>
             <TabsTrigger value="notifications">Notifications</TabsTrigger>
+            {canManageBanking && <TabsTrigger value="banking">Banking</TabsTrigger>}
           </TabsList>
 
           <TabsContent value="details">
@@ -276,6 +281,12 @@ export function EditProjectDialog({ project, open, onOpenChange }: EditProjectDi
           <TabsContent value="notifications">
             {project && <ProjectNotificationsMatrix projectId={project.id} />}
           </TabsContent>
+
+          {canManageBanking && (
+            <TabsContent value="banking">
+              {project && <ProjectBankingTab projectId={project.id} />}
+            </TabsContent>
+          )}
         </Tabs>
       </DialogContent>
     </Dialog>

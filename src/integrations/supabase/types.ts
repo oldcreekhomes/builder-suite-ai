@@ -5515,6 +5515,7 @@ export type Database = {
           qb_invoices_paid_date: string | null
           qb_last_reconciliation_date: string | null
           region: string | null
+          show_in_cash_position: boolean
           status: string
           total_lots: number | null
           updated_at: string
@@ -5542,6 +5543,7 @@ export type Database = {
           qb_invoices_paid_date?: string | null
           qb_last_reconciliation_date?: string | null
           region?: string | null
+          show_in_cash_position?: boolean
           status: string
           total_lots?: number | null
           updated_at?: string
@@ -5568,6 +5570,7 @@ export type Database = {
           qb_invoices_paid_date?: string | null
           qb_last_reconciliation_date?: string | null
           region?: string | null
+          show_in_cash_position?: boolean
           status?: string
           total_lots?: number | null
           updated_at?: string
@@ -7274,6 +7277,14 @@ export type Database = {
       reverse_consolidated_bill_payment: {
         Args: { bill_payment_id_param: string }
         Returns: boolean
+      }
+      set_project_banking: {
+        Args: {
+          p_bank_account_row_id: string
+          p_project_id: string
+          p_show: boolean
+        }
+        Returns: undefined
       }
       touch_last_active: {
         Args: Record<PropertyKey, never>

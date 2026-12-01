@@ -128,25 +128,6 @@ export function EmployeeAccessPreferences({ employeeId }: EmployeeAccessPreferen
 
           <div className="flex items-center justify-between gap-4">
             <div className="space-y-0.5 flex-1">
-              <Label htmlFor="can-connect-banks" className="text-sm font-normal cursor-pointer">
-                Connect Bank Accounts
-              </Label>
-              <p className="text-xs text-muted-foreground">
-                Connect, reconnect and link bank accounts on Cash Position{!isOwner && " (only the owner can change this)"}
-              </p>
-            </div>
-            <Switch
-              id="can-connect-banks"
-              checked={preferences.can_connect_bank_accounts ?? false}
-              disabled={!isOwner}
-              onCheckedChange={(checked) =>
-                updatePreferences({ can_connect_bank_accounts: checked })
-              }
-            />
-          </div>
-
-          <div className="flex items-center justify-between gap-4">
-            <div className="space-y-0.5 flex-1">
               <Label htmlFor="can-edit-bills" className="text-sm font-normal cursor-pointer">
                 Edit Invoices
               </Label>
@@ -250,6 +231,38 @@ export function EmployeeAccessPreferences({ employeeId }: EmployeeAccessPreferen
         </div>
       </div>
       )}
+
+      {/* Banking Section */}
+      <div className="space-y-4">
+        <div>
+          <h3 className="text-sm font-medium">Banking</h3>
+          <p className="text-xs text-muted-foreground mt-1">
+            Control bank connections and Cash Position settings
+          </p>
+        </div>
+
+        <div className="space-y-3 pl-6">
+          <div className="flex items-center justify-between gap-4">
+            <div className="space-y-0.5 flex-1">
+              <Label htmlFor="can-connect-banks" className="text-sm font-normal cursor-pointer">
+                Manage Banking
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                Connect banks, link bank accounts to jobs, and choose which jobs show on Cash Position{!isOwner && " (only the owner can change this)"}
+              </p>
+            </div>
+            <Switch
+              id="can-connect-banks"
+              checked={preferences.can_connect_bank_accounts ?? false}
+              disabled={!isOwner}
+              onCheckedChange={(checked) =>
+                updatePreferences({ can_connect_bank_accounts: checked })
+              }
+            />
+          </div>
+
+        </div>
+      </div>
 
       {/* Budgets Section */}
       <div className="space-y-4">
