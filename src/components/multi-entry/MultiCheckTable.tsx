@@ -144,15 +144,14 @@ export function MultiCheckTable() {
   const saveMutation = useMultiCheckBatchSave();
 
   const [initialDraft] = useState(loadDraft);
-  const [defaultDate, setDefaultDate] = useState<Date>(() =>
-    initialDraft?.defaultDate ? new Date(initialDraft.defaultDate) : new Date(),
-  );
+  // Dates always start as today; a restored draft keeps everything except its dates.
+  const [defaultDate, setDefaultDate] = useState<Date>(() => new Date());
   const [entryType, setEntryType] = useState<Row["entryType"]>(
     initialDraft?.entryType || "cost_code",
   );
   const [rows, setRows] = useState<Row[]>(() =>
     initialDraft?.rows?.length
-      ? initialDraft.rows
+      ? initialDraft.rows.map((r) => ({ ...r, checkDate: new Date() }))
       : Array.from({ length: 5 }, () => blankRow(new Date(), "cost_code")),
   );
   const [amountEdits, setAmountEdits] = useState<Record<string, string>>({});
@@ -331,7 +330,9 @@ export function MultiCheckTable() {
     setAmountEdits({});
     draftCache = null;
     try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
-    setRows(Array.from({ length: 5 }, () => blankRow(defaultDate, entryType)));
+    const today = new Date();
+    setDefaultDate(today);
+    setRows(Array.from({ length: 5 }, () => blankRow(today, entryType)));
   };
 
   const handleEntryTypeChange = (type: Row["entryType"]) => {
