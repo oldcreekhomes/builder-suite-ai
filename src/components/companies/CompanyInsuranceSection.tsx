@@ -121,7 +121,7 @@ function InsuranceDataRows({
             </span>
             <span className="truncate text-xs">
               {record?.expiration_date 
-                ? format(new Date(record.expiration_date), 'MM/dd/yy')
+                ? format(new Date(`${record.expiration_date}T00:00:00`), 'MM/dd/yy')
                 : "—"}
             </span>
             <span className={cn(

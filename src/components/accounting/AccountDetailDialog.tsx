@@ -1206,7 +1206,7 @@ export function AccountDetailDialog({
     if (isDateLocked(transaction.date)) {
       toast({
         title: "Books are Closed",
-        description: `This payment is dated on or before ${latestClosedDate ? format(new Date(latestClosedDate), 'PP') : 'the closed period'} and cannot be deleted. You must reopen the accounting period first.`,
+        description: `This payment is dated on or before ${latestClosedDate ? format(new Date(`${latestClosedDate}T00:00:00`), 'PP') : 'the closed period'} and cannot be deleted. You must reopen the accounting period first.`,
         variant: "destructive",
       });
       return;
@@ -1273,7 +1273,7 @@ export function AccountDetailDialog({
       const { toast } = await import("@/hooks/use-toast");
       toast({
         title: "Books are Closed",
-        description: `This transaction is dated on or before ${latestClosedDate ? format(new Date(latestClosedDate), 'PP') : 'the closed period'} and cannot be deleted. You must reopen the accounting period first.`,
+        description: `This transaction is dated on or before ${latestClosedDate ? format(new Date(`${latestClosedDate}T00:00:00`), 'PP') : 'the closed period'} and cannot be deleted. You must reopen the accounting period first.`,
         variant: "destructive",
       });
       return;

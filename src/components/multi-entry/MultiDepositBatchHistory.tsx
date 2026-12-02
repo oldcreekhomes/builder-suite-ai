@@ -176,7 +176,7 @@ export function MultiDepositBatchHistory() {
                                     }
                                   }}
                                 >
-                                  <TableCell>{format(new Date(d.deposit_date), "MM/dd/yyyy")}</TableCell>
+                                  <TableCell>{format(new Date(`${d.deposit_date}T00:00:00`), "MM/dd/yyyy")}</TableCell>
                                   <TableCell>{d.project_address || "—"}</TableCell>
                                   <TableCell>{d.bank_account_label || "—"}</TableCell>
                                   <TableCell>{d.company_name || d.memo || "—"}</TableCell>
