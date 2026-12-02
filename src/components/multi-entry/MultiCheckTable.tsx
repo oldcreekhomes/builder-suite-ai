@@ -82,30 +82,6 @@ interface ProjectLotLite {
 // Draft persistence: in-memory cache keeps File attachments across in-app
 // navigation; localStorage keeps the text fields across a full page reload.
 const DRAFT_KEY = "multi_check_draft_v1";
-let draftCache: { rows: Row[]; defaultDate: string; entryType: Row["entryType"] } | null = null;
-
-const loadDraft = () => {
-  if (draftCache) return draftCache;
-  try {
-    const raw = localStorage.getItem(DRAFT_KEY);
-    if (!raw) return null;
-    const d = JSON.parse(raw);
-    return {
-      defaultDate: d.defaultDate,
-      entryType: d.entryType,
-      rows: (d.rows || []).map((r: any) => ({
-        ...r,
-        checkDate: new Date(r.checkDate),
-        lotId: r.lotId || "",
-        splitGroupId: r.splitGroupId || "",
-        attachments: [],
-      })),
-    };
-  } catch {
-    return null;
-  }
-};
-
 const STATUS_ORDER = ["Under Construction", "Permitting", "In Design"] as const;
 
 const blankRow = (defaultDate: Date, type: Row["entryType"] = "cost_code"): Row => ({
@@ -143,39 +119,21 @@ export function MultiCheckTable() {
   const queryClient = useQueryClient();
   const saveMutation = useMultiCheckBatchSave();
 
-  const [initialDraft] = useState(loadDraft);
   // Dates always start as today; a restored draft keeps everything except its dates.
   const [defaultDate, setDefaultDate] = useState<Date>(() => new Date());
   const [entryType, setEntryType] = useState<Row["entryType"]>(
-    initialDraft?.entryType || "cost_code",
+    "cost_code",
   );
   const [rows, setRows] = useState<Row[]>(() =>
-    initialDraft?.rows?.length
-      ? initialDraft.rows.map((r) => ({ ...r, checkDate: new Date() }))
-      : Array.from({ length: 5 }, () => blankRow(new Date(), "cost_code")),
+    Array.from({ length: 5 }, () => blankRow(new Date(), "cost_code")),
   );
   const [amountEdits, setAmountEdits] = useState<Record<string, string>>({});
   const visibleGroups = useMemo(() => groupCheckRows(rows), [rows]);
 
-  // Persist the draft on every change so leaving the page never loses work.
+  // Every visit starts with an empty batch; clear any draft left by older versions.
   useEffect(() => {
-    draftCache = { rows, defaultDate: defaultDate.toISOString(), entryType };
-    try {
-      localStorage.setItem(
-        DRAFT_KEY,
-        JSON.stringify({
-          defaultDate: defaultDate.toISOString(),
-          entryType,
-          rows: rows.map(({ attachments, ...r }) => ({
-            ...r,
-            checkDate: r.checkDate.toISOString(),
-          })),
-        }),
-      );
-    } catch {
-      /* storage full / unavailable — in-memory cache still works */
-    }
-  }, [rows, defaultDate, entryType]);
+    try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+  }, []);
 
   // Lots for every project picked on the page (one query)
   const pickedProjectIds = useMemo(
@@ -328,7 +286,6 @@ export function MultiCheckTable() {
 
   const clearAll = () => {
     setAmountEdits({});
-    draftCache = null;
     try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
     const today = new Date();
     setDefaultDate(today);
