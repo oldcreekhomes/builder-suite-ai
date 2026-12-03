@@ -1081,6 +1081,8 @@ export type Database = {
       bills: {
         Row: {
           amount_paid: number
+          approved_at: string | null
+          approved_by: string | null
           archived_at: string | null
           archived_by: string | null
           bill_date: string
@@ -1098,6 +1100,8 @@ export type Database = {
           reconciliation_date: string | null
           reconciliation_id: string | null
           reference_number: string | null
+          rejected_at: string | null
+          rejected_by: string | null
           reversed_at: string | null
           reversed_by_id: string | null
           reverses_id: string | null
@@ -1111,6 +1115,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           amount_paid?: number
+          approved_at?: string | null
+          approved_by?: string | null
           archived_at?: string | null
           archived_by?: string | null
           bill_date?: string
@@ -1128,6 +1134,8 @@ export type Database = {
           reconciliation_date?: string | null
           reconciliation_id?: string | null
           reference_number?: string | null
+          rejected_at?: string | null
+          rejected_by?: string | null
           reversed_at?: string | null
           reversed_by_id?: string | null
           reverses_id?: string | null
@@ -1140,6 +1148,8 @@ export type Database = {
         }
         Update: {
           amount_paid?: number
+          approved_at?: string | null
+          approved_by?: string | null
           archived_at?: string | null
           archived_by?: string | null
           bill_date?: string
@@ -1157,6 +1167,8 @@ export type Database = {
           reconciliation_date?: string | null
           reconciliation_id?: string | null
           reference_number?: string | null
+          rejected_at?: string | null
+          rejected_by?: string | null
           reversed_at?: string | null
           reversed_by_id?: string | null
           reverses_id?: string | null
