@@ -36,6 +36,8 @@ export function EditProjectDialog({ project, open, onOpenChange }: EditProjectDi
   const queryClient = useQueryClient();
   const { preferences } = useNotificationPreferences();
   const canManageBanking = !!preferences?.can_connect_bank_accounts;
+  const canManageAccess = !!(preferences as any)?.can_manage_project_employee_access;
+  const tabCount = 3 + (canManageBanking ? 1 : 0) + (canManageAccess ? 1 : 0);
   const { users, isLoading: usersLoading } = useCompanyUsers();
   const { isOwner } = useUserRole();
   
@@ -118,11 +120,11 @@ export function EditProjectDialog({ project, open, onOpenChange }: EditProjectDi
         </DialogHeader>
         
         <Tabs defaultValue="details">
-          <TabsList className={`grid w-full ${canManageBanking ? "grid-cols-5" : "grid-cols-4"}`}>
+          <TabsList className={`grid w-full ${tabCount === 5 ? "grid-cols-5" : tabCount === 4 ? "grid-cols-4" : "grid-cols-3"}`}>
             <TabsTrigger value="details">Project Details</TabsTrigger>
             <TabsTrigger value="accounts">Chart of Accounts</TabsTrigger>
             <TabsTrigger value="notifications">Notifications</TabsTrigger>
-            <TabsTrigger value="employee-access">Employee Access</TabsTrigger>
+            {canManageAccess && <TabsTrigger value="employee-access">Employee Access</TabsTrigger>}
             {canManageBanking && <TabsTrigger value="banking">Banking</TabsTrigger>}
           </TabsList>
 
@@ -285,7 +287,7 @@ export function EditProjectDialog({ project, open, onOpenChange }: EditProjectDi
           </TabsContent>
 
           <TabsContent value="employee-access">
-            {project && <ProjectEmployeeAccessTab projectId={project.id} />}
+            {project && canManageAccess && <ProjectEmployeeAccessTab projectId={project.id} />}
           </TabsContent>
 
           {canManageBanking && (

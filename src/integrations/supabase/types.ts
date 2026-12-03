@@ -6689,6 +6689,7 @@ export type Database = {
           can_edit_projects: boolean
           can_edit_templates: boolean
           can_lock_budgets: boolean | null
+          can_manage_project_employee_access: boolean
           can_reallocate: boolean
           can_undo_reconciliation: boolean
           created_at: string
@@ -6723,6 +6724,7 @@ export type Database = {
           can_edit_projects?: boolean
           can_edit_templates?: boolean
           can_lock_budgets?: boolean | null
+          can_manage_project_employee_access?: boolean
           can_reallocate?: boolean
           can_undo_reconciliation?: boolean
           created_at?: string
@@ -6756,6 +6758,7 @@ export type Database = {
           can_edit_projects?: boolean
           can_edit_templates?: boolean
           can_lock_budgets?: boolean | null
+          can_manage_project_employee_access?: boolean
           can_reallocate?: boolean
           can_undo_reconciliation?: boolean
           created_at?: string

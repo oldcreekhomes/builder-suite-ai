@@ -29,6 +29,7 @@ export interface NotificationPreferences {
   can_edit_templates: boolean;
   can_access_apartments: boolean;
   can_connect_bank_accounts: boolean;
+  can_manage_project_employee_access: boolean;
 }
 
 const defaultPreferences: Omit<NotificationPreferences, 'id' | 'user_id'> = {
@@ -54,6 +55,7 @@ const defaultPreferences: Omit<NotificationPreferences, 'id' | 'user_id'> = {
   can_edit_templates: false,
   can_access_apartments: false,
   can_connect_bank_accounts: false,
+  can_manage_project_employee_access: false,
 };
 
 export const useNotificationPreferences = (userId?: string) => {
@@ -108,6 +110,7 @@ export const useNotificationPreferences = (userId?: string) => {
           can_delete_bills: false,
           can_delete_price_history: false,
           can_connect_bank_accounts: false,
+          can_manage_project_employee_access: false,
         } : {};
 
         const defaultData = {

@@ -1,0 +1,2 @@
+ALTER TABLE public.user_notification_preferences ADD COLUMN IF NOT EXISTS can_manage_project_employee_access boolean NOT NULL DEFAULT false;
+UPDATE public.user_notification_preferences SET can_manage_project_employee_access = false;

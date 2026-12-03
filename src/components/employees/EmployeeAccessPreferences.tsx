@@ -511,6 +511,23 @@ export function EmployeeAccessPreferences({ employeeId }: EmployeeAccessPreferen
               }
             />
           </div>
+          <div className="flex items-center justify-between gap-4">
+            <div className="space-y-0.5 flex-1">
+              <Label htmlFor="can-manage-project-employee-access" className="text-sm font-normal cursor-pointer">
+                Manage Job Employee Access
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                Show the Employee Access tab in Edit Project to choose which employees can see each job
+              </p>
+            </div>
+            <Switch
+              id="can-manage-project-employee-access"
+              checked={(preferences as any).can_manage_project_employee_access ?? false}
+              onCheckedChange={(checked) =>
+                updatePreferences({ can_manage_project_employee_access: checked } as any)
+              }
+            />
+          </div>
         </div>
       </div>
 
