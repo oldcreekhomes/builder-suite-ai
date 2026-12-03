@@ -20,6 +20,7 @@ import { LotManagementSection } from "@/components/LotManagementSection";
 import { useUserRole } from "@/hooks/useUserRole";
 import { ProjectAccountsTab } from "@/components/ProjectAccountsTab";
 import { ProjectNotificationsMatrix } from "@/components/projects/ProjectNotificationsMatrix";
+import { ProjectEmployeeAccessTab } from "@/components/projects/ProjectEmployeeAccessTab";
 import { ProjectBankingTab } from "@/components/projects/ProjectBankingTab";
 import { useNotificationPreferences } from "@/hooks/useNotificationPreferences";
 import { SERVICE_AREA_OPTIONS, normalizeServiceArea } from "@/lib/serviceArea";
@@ -117,10 +118,11 @@ export function EditProjectDialog({ project, open, onOpenChange }: EditProjectDi
         </DialogHeader>
         
         <Tabs defaultValue="details">
-          <TabsList className={`grid w-full ${canManageBanking ? "grid-cols-4" : "grid-cols-3"}`}>
+          <TabsList className={`grid w-full ${canManageBanking ? "grid-cols-5" : "grid-cols-4"}`}>
             <TabsTrigger value="details">Project Details</TabsTrigger>
             <TabsTrigger value="accounts">Chart of Accounts</TabsTrigger>
             <TabsTrigger value="notifications">Notifications</TabsTrigger>
+            <TabsTrigger value="employee-access">Employee Access</TabsTrigger>
             {canManageBanking && <TabsTrigger value="banking">Banking</TabsTrigger>}
           </TabsList>
 
@@ -280,6 +282,10 @@ export function EditProjectDialog({ project, open, onOpenChange }: EditProjectDi
 
           <TabsContent value="notifications">
             {project && <ProjectNotificationsMatrix projectId={project.id} />}
+          </TabsContent>
+
+          <TabsContent value="employee-access">
+            {project && <ProjectEmployeeAccessTab projectId={project.id} />}
           </TabsContent>
 
           {canManageBanking && (

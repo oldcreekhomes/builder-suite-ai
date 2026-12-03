@@ -1,3 +1,4 @@
+import { useMyExcludedProjects } from "@/hooks/useMyExcludedProjects";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { FolderOpen } from "lucide-react";
@@ -80,7 +81,8 @@ export function MyProjectsCard() {
   });
 
   // Filter out permanently closed projects
-  const activeProjects = projects.filter((p) => p.status !== "Permanently Closed");
+  const { data: excludedIds } = useMyExcludedProjects();
+  const activeProjects = projects.filter((p) => p.status !== "Permanently Closed" && !excludedIds?.has(p.id));
 
   // Group projects by status
   const projectsByStatus = statusGroups

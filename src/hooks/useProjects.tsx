@@ -38,10 +38,13 @@ export const useProjects = () => {
       }
 
       console.log("useProjects: Fetching projects for user", user.id);
-      const { data: projectsData, error: projectsError } = await supabase
-        .from('projects')
-        .select('*')
-        .order('created_at', { ascending: false });
+      const [{ data: rawProjects, error: projectsError }, { data: exclusions }] = await Promise.all([
+        supabase.from('projects').select('*').order('created_at', { ascending: false }),
+        (supabase as any).from('project_access_exclusions').select('project_id').eq('user_id', user.id),
+      ]);
+      // Hide jobs this person was turned off for in Edit Project → Employee Access
+      const excludedIds = new Set<string>((exclusions || []).map((r: any) => r.project_id));
+      const projectsData = (rawProjects || []).filter(p => !excludedIds.has(p.id));
 
       if (projectsError) {
         console.error('Error fetching projects:', projectsError);
