@@ -1,6 +1,8 @@
 import { BillsSearchInput } from "./BillsSearchInput";
 import { BillAlertBadge, type BillAlertType } from "@/components/accounting/BillAlertBadge";
 import { useState, useCallback, useEffect, ReactNode, useRef } from "react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useProjectPaymentAccounts } from "@/hooks/useProjectPaymentAccounts";
 import { useSearchParams } from "react-router-dom";
 import { Receipt, Upload, Sparkles } from "lucide-react";
 import { MlProcessingMessage } from "@/components/ui/ml-processing-message";
@@ -94,6 +96,9 @@ export function BillsApprovalTabs({ projectId, projectIds, reviewOnly = false, o
   const { checkDuplicate } = useReferenceNumberValidation();
   const extractionRef = useRef<SimplifiedAIBillExtractionHandle>(null);
   const effectiveProjectId = projectId || (projectIds && projectIds.length === 1 ? projectIds[0] : undefined);
+  // Receipts already paid on a credit card: chosen card travels with each upload and auto-pays on approval.
+  const [paidWithAccountId, setPaidWithAccountId] = useState<string>("bill");
+  const { creditCardAccounts } = useProjectPaymentAccounts(effectiveProjectId);
   
   // Fetch lots for the project to enable auto-population when only one lot exists
   const { lots } = useLots(effectiveProjectId);
@@ -1065,8 +1070,20 @@ const overdueToggle = (
     } else if (activeTab === 'upload') {
       onHeaderActionChange(
         <div className="flex items-center gap-2">
+          <Select value={paidWithAccountId} onValueChange={setPaidWithAccountId}>
+            <SelectTrigger className="h-9 w-56" aria-label="Paid with">
+              <SelectValue placeholder="Paid with" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="bill">Bill (pay later)</SelectItem>
+              {creditCardAccounts.map((a) => (
+                <SelectItem key={a.id} value={a.id}>Paid with {a.code} - {a.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <SimplifiedAIBillExtraction 
             ref={extractionRef}
+            paidWithAccountId={paidWithAccountId === "bill" ? null : paidWithAccountId}
             onDataExtracted={() => {}}
             onSwitchToManual={() => setActiveTab("manual")}
             suppressIndividualToasts={true}
@@ -1087,7 +1104,7 @@ const overdueToggle = (
     }
 
     return () => onHeaderActionChange(null);
-  }, [onHeaderActionChange, activeTab, overdueOnly, dueDateFilter, filterDate, handleExtractionStart, handleExtractionComplete, batchBills.length, selectedBillIds.size, isSubmitting]);
+  }, [onHeaderActionChange, activeTab, overdueOnly, dueDateFilter, filterDate, handleExtractionStart, handleExtractionComplete, batchBills.length, selectedBillIds.size, isSubmitting, paidWithAccountId, creditCardAccounts]);
 
   return (
     <>

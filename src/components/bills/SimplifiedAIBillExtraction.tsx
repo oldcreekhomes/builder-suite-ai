@@ -37,6 +37,8 @@ interface SimplifiedAIBillExtractionProps {
   onExtractionProgress?: (remaining: number) => void;
   onExtractionComplete?: () => void;
   projectId?: string;
+  /** Credit card account the receipts were paid with; null = unpaid bill (A/P). */
+  paidWithAccountId?: string | null;
 }
 
 export interface SimplifiedAIBillExtractionHandle {
@@ -51,6 +53,7 @@ const SimplifiedAIBillExtraction = forwardRef<SimplifiedAIBillExtractionHandle, 
   onExtractionProgress,
   onExtractionComplete,
   projectId,
+  paidWithAccountId,
 }, ref) => {
   const [uploading, setUploading] = useState(false);
   const [pendingUploads, setPendingUploads] = useState<PendingUpload[]>([]);
@@ -240,6 +243,7 @@ const SimplifiedAIBillExtraction = forwardRef<SimplifiedAIBillExtractionHandle, 
             content_type: file.type || 'application/pdf',
             status: 'pending',
             project_id: projectId ?? null,
+            paid_with_account_id: paidWithAccountId || null,
           })
           .select()
           .single();

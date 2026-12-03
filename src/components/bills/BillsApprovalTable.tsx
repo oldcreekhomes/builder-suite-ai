@@ -39,7 +39,7 @@ import { BillFilesCell } from "./BillFilesCell";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { PayBillDialog } from "@/components/PayBillDialog";
 import { formatDisplayFromAny, normalizeToYMD } from "@/utils/dateOnly";
-import { ArrowUpDown, ArrowUp, ArrowDown, StickyNote, Edit, Check, FileText, X, Lock } from 'lucide-react';
+import { ArrowUpDown, ArrowUp, ArrowDown, StickyNote, Edit, Check, FileText, X, Lock, CreditCard } from 'lucide-react';
 import { EditBillDialog } from './EditBillDialog';
 import { useClosedPeriodCheck } from "@/hooks/useClosedPeriodCheck";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -55,6 +55,7 @@ import { getBillCostCodeDisplay } from "@/lib/billListDisplay";
 
 interface BillForApproval {
   id: string;
+  paid_with_account_id?: string | null;
   vendor_id: string;
   project_id?: string;
   bill_date: string;
@@ -288,6 +289,7 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
           total_amount,
           amount_paid,
           reference_number,
+          paid_with_account_id,
           terms,
           notes,
           status,
@@ -1196,6 +1198,20 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
         })()}
       </TableCell>
       <TableCell className="w-24 max-w-[96px]">
+        {bill.paid_with_account_id && bill.status === 'draft' && (
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="mr-1 inline-flex items-center gap-0.5 rounded border px-1 text-[10px] font-medium text-muted-foreground align-middle">
+                  <CreditCard className="h-3 w-3" aria-hidden="true" /> Card
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p className="text-xs">Paid by credit card. Approving posts it straight to Paid on that card.</p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        )}
         {bill.reference_number ? (
           <TooltipProvider>
             <Tooltip>

@@ -338,7 +338,26 @@ export const useBills = () => {
       }
 
       // Approve a bill by posting it to the general ledger
-      return await postBill.mutateAsync(billId);
+      const posted = await postBill.mutateAsync(billId);
+
+      // Receipts scanned as "paid with credit card" are paid on that card right away,
+      // dated the receipt date, so they land in Paid and in the card's reconciliation.
+      const { data: cardRow } = await supabase
+        .from('bills')
+        .select('paid_with_account_id, bill_date, total_amount, amount_paid, status')
+        .eq('id', billId)
+        .single();
+      const cardAccountId = (cardRow as any)?.paid_with_account_id as string | null;
+      const open = Math.round((Number(cardRow?.total_amount ?? 0) - Number(cardRow?.amount_paid ?? 0)) * 100) / 100;
+      if (cardAccountId && cardRow?.status === 'posted' && open > 0) {
+        await payMultipleBills.mutateAsync({
+          billIds: [billId],
+          paymentAccountId: cardAccountId,
+          paymentDate: cardRow.bill_date,
+          memo: 'Paid by credit card',
+        });
+      }
+      return posted;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['bills'] });

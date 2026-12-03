@@ -1,0 +1,2 @@
+CREATE INDEX IF NOT EXISTS bills_paid_with_account_id_idx ON public.bills (paid_with_account_id);
+CREATE INDEX IF NOT EXISTS pending_bill_uploads_paid_with_account_id_idx ON public.pending_bill_uploads (paid_with_account_id);
