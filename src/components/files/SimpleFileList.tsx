@@ -1,3 +1,4 @@
+import { UserInitialsBadge } from "@/components/ui-shared/UserInitialsBadge";
 import React, { useState } from 'react';
 import { FileText, Folder, Download, Trash2, Edit3, Share2, MoveRight, Lock, LockOpen, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -63,43 +64,7 @@ interface SimpleFileListProps {
 
 type PersonLike = { first_name?: string; last_name?: string; email?: string } | undefined;
 
-const getFullName = (person: PersonLike): string => {
-  if (!person) return '';
-  const name = `${person.first_name ?? ''} ${person.last_name ?? ''}`.trim();
-  return name || person.email || '';
-};
-
-const getInitials = (person: PersonLike): string => {
-  if (!person) return '';
-  const first = (person.first_name ?? '').trim();
-  const last = (person.last_name ?? '').trim();
-  if (first || last) {
-    return `${first.charAt(0)}${last.charAt(0)}`.toUpperCase();
-  }
-  const email = (person.email ?? '').trim();
-  if (!email) return '';
-  const local = email.split('@')[0] || '';
-  const parts = local.split(/[._-]+/).filter(Boolean);
-  if (parts.length >= 2) return `${parts[0].charAt(0)}${parts[1].charAt(0)}`.toUpperCase();
-  return local.slice(0, 2).toUpperCase();
-};
-
-const UploaderBadge = ({ person }: { person: PersonLike }) => {
-  const initials = getInitials(person);
-  if (!initials) return <span className="text-muted-foreground">—</span>;
-  return (
-    <TooltipProvider>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <div className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-muted text-xs font-medium">
-            {initials}
-          </div>
-        </TooltipTrigger>
-        <TooltipContent>{getFullName(person) || 'Unknown'}</TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
-  );
-};
+const UploaderBadge = ({ person }: { person: PersonLike }) => <UserInitialsBadge person={person} />;
 
 
 

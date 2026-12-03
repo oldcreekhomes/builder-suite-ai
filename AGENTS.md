@@ -24,3 +24,4 @@
 - Reconciliation Statement Date is user-pickable: any date for an account's first reconciliation, otherwise any date after the last completed one (defaults to next month-end) via `src/lib/reconciliationStatementDate.ts`; this allows combining skipped months.
 - Manage Bills search uses `BillsSearchInput` (local text, 200 ms debounced) and the header bridge effect must not depend on the search text; re-creating the header per keystroke drops typed letters.
 - Bill approver/rejecter is stamped on `bills.approved_by`/`rejected_by` by the `stamp_bill_approval` trigger from `auth.uid()`, and Manage Bills' Approver column picks the person via `src/lib/billApprover.ts` (Review = job's accounting manager, else construction manager); app code never sets these.
+- All user initials (Files, Manage Bills) render through `src/components/ui-shared/UserInitialsBadge.tsx`; one badge keeps the app uniform.

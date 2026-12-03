@@ -1,3 +1,4 @@
+import { UserInitialsBadge } from "@/components/ui-shared/UserInitialsBadge";
 import { isLateBill, todayLocalStr } from "@/lib/billIssues";
 import { useMemo, useState } from "react";
 import { CostCodeLabel } from "./CostCodeLabel";
@@ -1210,20 +1211,7 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
               <span className="block truncate">{paidGroup ? formatDisplayFromAny(paidGroup.paymentDate) : '—'}</span>
             </TableCell>
             <TableCell className="w-16 text-center">
-              {paidGroup?.createdByInitials ? (
-                <TooltipProvider>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <div className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-muted text-xs font-medium">
-                        {paidGroup.createdByInitials}
-                      </div>
-                    </TooltipTrigger>
-                    <TooltipContent>{paidGroup.createdByName || 'Unknown'}</TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-              ) : (
-                <span className="text-muted-foreground">—</span>
-              )}
+              <UserInitialsBadge initials={paidGroup?.createdByInitials} name={paidGroup?.createdByName} />
             </TableCell>
           </>
         );
@@ -1862,20 +1850,7 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
                               <span className="block truncate">{formatDisplayFromAny(group.paymentDate)}</span>
                             </TableCell>
                             <TableCell className="w-16 text-center">
-                              {group.createdByInitials ? (
-                                <TooltipProvider>
-                                  <Tooltip>
-                                    <TooltipTrigger asChild>
-                                      <div className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-muted text-xs font-medium">
-                                        {group.createdByInitials}
-                                      </div>
-                                    </TooltipTrigger>
-                                    <TooltipContent>{group.createdByName || 'Unknown'}</TooltipContent>
-                                  </Tooltip>
-                                </TooltipProvider>
-                              ) : (
-                                <span className="text-muted-foreground">—</span>
-                              )}
+                              <UserInitialsBadge initials={group?.createdByInitials} name={group?.createdByName} />
                             </TableCell>
                             <TableCell className="w-10 text-center">
                               <div className="flex justify-center">
