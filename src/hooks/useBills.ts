@@ -699,7 +699,7 @@ export const useBills = () => {
           if (linesError) throw linesError;
 
           // Update bill - fully paid
-          const newAmountPaid = bill.amount_paid + paymentAmount;
+          const newAmountPaid = Math.round(((bill.amount_paid || 0) + paymentAmount) * 100) / 100;
           const paymentNoteContent = memo ? `Paid - ${memo}` : 'Paid';
           const formattedPaymentNote = formatBillNote(payerName, paymentNoteContent);
           const updatedNotes = appendBillNote(bill.notes, formattedPaymentNote);
@@ -982,8 +982,8 @@ export const useBills = () => {
       if (linesError) throw linesError;
 
       // Update bill with new amount paid and status
-      const newAmountPaid = (bill.amount_paid || 0) + amountToPay;
-      const isFullyPaid = newAmountPaid >= bill.total_amount;
+      const newAmountPaid = Math.round(((bill.amount_paid || 0) + amountToPay) * 100) / 100;
+      const isFullyPaid = Math.round(newAmountPaid * 100) >= Math.round(bill.total_amount * 100);
 
       // Get current user for attribution
       const { data: payerData } = await supabase
