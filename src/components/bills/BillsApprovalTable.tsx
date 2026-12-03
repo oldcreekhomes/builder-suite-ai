@@ -154,7 +154,7 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
     },
     onError: (e: any) => toast({ title: "Archive failed", description: e.message, variant: "destructive" }),
   });
-  const [sortColumn, setSortColumn] = useState<'project' | 'due_date' | 'vendor' | 'bill_date' | null>(
+  const [sortColumn, setSortColumn] = useState<'project' | 'due_date' | 'vendor' | 'bill_date' | 'address' | null>(
     defaultSortBy === 'due_date' ? 'due_date' : 'bill_date'
   );
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>(sortOrder || 'asc');
@@ -261,7 +261,7 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
     });
   };
 
-  const handleSort = (column: 'project' | 'due_date' | 'vendor' | 'bill_date') => {
+  const handleSort = (column: 'project' | 'due_date' | 'vendor' | 'bill_date' | 'address') => {
     if (sortColumn === column) {
       // Toggle direction if same column
       setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
@@ -645,7 +645,7 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
     const arr = [...bills];
     if (arr.length === 0) return arr;
 
-    const activeColumn: 'project' | 'due_date' | 'bill_date' | 'vendor' =
+    const activeColumn: 'project' | 'due_date' | 'bill_date' | 'vendor' | 'address' =
       enableSorting && sortColumn ? sortColumn : (defaultSortBy === 'due_date' ? 'due_date' : 'bill_date');
 
     const activeDirection: 'asc' | 'desc' =
@@ -660,6 +660,19 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
         const aAddr = (a.projects?.address || '').toLowerCase();
         const bAddr = (b.projects?.address || '').toLowerCase();
         cmp = aAddr.localeCompare(bAddr);
+      } else if (activeColumn === 'address') {
+        const key = (bill: any): { multi: boolean; name: string } => {
+          const lots = new Map<string, string>();
+          (bill.bill_lines || []).forEach((l: any) => {
+            if (l.lot_id && l.project_lots) lots.set(l.lot_id, l.project_lots.lot_name || `Lot ${l.project_lots.lot_number}`);
+          });
+          if (lots.size === 0) return { multi: true, name: '\uffff' };
+          if (lots.size > 1) return { multi: true, name: '' };
+          return { multi: false, name: [...lots.values()][0] };
+        };
+        const ka = key(a), kb = key(b);
+        if (ka.multi !== kb.multi) return ka.multi ? 1 : -1;
+        cmp = ka.name.localeCompare(kb.name, undefined, { numeric: true, sensitivity: 'base' });
       } else if (activeColumn === 'vendor') {
         const aVendor = (a.companies?.company_name || '').toLowerCase();
         const bVendor = (b.companies?.company_name || '').toLowerCase();
@@ -1612,7 +1625,26 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
                   <TableHead className="w-24">Reference</TableHead>
                   {isPaidStatus && <TableHead className="w-20">Paid On</TableHead>}
                   <TableHead className="w-10 text-center">Description</TableHead>
-                  {showAddressColumn && <TableHead className="w-16">Address</TableHead>}
+                  {showAddressColumn && (
+                  <TableHead className="w-16">
+                    {enableSorting ? (
+                      <button
+                        type="button"
+                        onClick={() => handleSort('address')}
+                        className="flex items-center gap-1 hover:text-primary"
+                      >
+                        <span>Address</span>
+                        {sortColumn === 'address' ? (
+                          sortDirection === 'asc' ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />
+                        ) : (
+                          <ArrowUpDown className="h-3 w-3 text-muted-foreground" />
+                        )}
+                      </button>
+                    ) : (
+                      'Address'
+                    )}
+                  </TableHead>
+                )}
                   <TableHead className="w-10 text-center">Files</TableHead>
                   <TableHead className="w-10 text-center">Notes</TableHead>
                   {showPOStatusColumn && (
