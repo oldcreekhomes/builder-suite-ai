@@ -1094,7 +1094,7 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
         })()}
       </TableCell>
       <TableCell className="w-12 text-center">
-        <ApproverCell userId={approverIdFor(bill)} users={approverUsers} />
+        {isPaidStatus ? (() => { const g = paymentGroupsMap ? [...paymentGroupsMap.values()].find((x) => x.billIds.includes(bill.id)) : undefined; return <UserInitialsBadge initials={g?.createdByInitials} name={g?.createdByName} />; })() : <ApproverCell userId={approverIdFor(bill)} users={approverUsers} />}
       </TableCell>
       <TableCell className="w-20">
         {formatDisplayFromAny(bill.bill_date)}
@@ -1209,9 +1209,6 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
           <>
             <TableCell className="w-20">
               <span className="block truncate">{paidGroup ? formatDisplayFromAny(paidGroup.paymentDate) : '—'}</span>
-            </TableCell>
-            <TableCell className="w-16 text-center">
-              <UserInitialsBadge initials={paidGroup?.createdByInitials} name={paidGroup?.createdByName} />
             </TableCell>
           </>
         );
@@ -1614,7 +1611,6 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
                   <TableHead className="w-20">Amount</TableHead>
                   <TableHead className="w-24">Reference</TableHead>
                   {isPaidStatus && <TableHead className="w-20">Paid On</TableHead>}
-                  {isPaidStatus && <TableHead className="w-16 text-center">Paid By</TableHead>}
                   <TableHead className="w-10 text-center">Description</TableHead>
                   {showAddressColumn && <TableHead className="w-16">Address</TableHead>}
                   <TableHead className="w-10 text-center">Files</TableHead>
@@ -1801,7 +1797,7 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
                                 </Tooltip>
                               </TooltipProvider>
                             </TableCell>
-                            <TableCell className="w-12 text-center" />
+                            <TableCell className="w-12 text-center"><UserInitialsBadge initials={group?.createdByInitials} name={group?.createdByName} /></TableCell>
                             <TableCell className="w-20">
                               <TooltipProvider>
                                 <Tooltip>
@@ -1848,9 +1844,6 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
                             </TableCell>
                             <TableCell className="w-20">
                               <span className="block truncate">{formatDisplayFromAny(group.paymentDate)}</span>
-                            </TableCell>
-                            <TableCell className="w-16 text-center">
-                              <UserInitialsBadge initials={group?.createdByInitials} name={group?.createdByName} />
                             </TableCell>
                             <TableCell className="w-10 text-center">
                               <div className="flex justify-center">
@@ -1931,7 +1924,7 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
                                     </Tooltip>
                                   </TooltipProvider>
                                 </TableCell>
-                                <TableCell className="w-12 text-center">{childBill ? <ApproverCell userId={approverIdFor(childBill)} users={approverUsers} /> : null}</TableCell>
+                                <TableCell className="w-12 text-center">{childBill ? <UserInitialsBadge initials={group?.createdByInitials} name={group?.createdByName} /> : null}</TableCell>
                                 <TableCell className="w-20">
                                   <TooltipProvider>
                                     <Tooltip>
@@ -2009,7 +2002,6 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
                                   </TooltipProvider>
                                 </TableCell>
                                 <TableCell className="w-20" />
-                                <TableCell className="w-16 text-center" />
                                 <TableCell className="w-10 text-center">
                                   {childBill ? (() => {
                                     const childMemo = getBillMemoSummary(childBill);
