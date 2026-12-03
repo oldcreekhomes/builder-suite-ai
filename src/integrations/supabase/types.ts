@@ -1095,6 +1095,7 @@ export type Database = {
           lot_id: string | null
           notes: string | null
           owner_id: string
+          paid_with_account_id: string | null
           project_id: string | null
           reconciled: boolean | null
           reconciliation_date: string | null
@@ -1129,6 +1130,7 @@ export type Database = {
           lot_id?: string | null
           notes?: string | null
           owner_id: string
+          paid_with_account_id?: string | null
           project_id?: string | null
           reconciled?: boolean | null
           reconciliation_date?: string | null
@@ -1162,6 +1164,7 @@ export type Database = {
           lot_id?: string | null
           notes?: string | null
           owner_id?: string
+          paid_with_account_id?: string | null
           project_id?: string | null
           reconciled?: boolean | null
           reconciliation_date?: string | null
@@ -1185,6 +1188,13 @@ export type Database = {
             columns: ["lot_id"]
             isOneToOne: false
             referencedRelation: "project_lots"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bills_paid_with_account_id_fkey"
+            columns: ["paid_with_account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
             referencedColumns: ["id"]
           },
           {
@@ -4087,6 +4097,7 @@ export type Database = {
           file_size: number
           id: string
           owner_id: string
+          paid_with_account_id: string | null
           project_id: string | null
           review_notes: string | null
           reviewed_at: string | null
@@ -4108,6 +4119,7 @@ export type Database = {
           file_size: number
           id?: string
           owner_id: string
+          paid_with_account_id?: string | null
           project_id?: string | null
           review_notes?: string | null
           reviewed_at?: string | null
@@ -4128,6 +4140,7 @@ export type Database = {
           file_size?: number
           id?: string
           owner_id?: string
+          paid_with_account_id?: string | null
           project_id?: string | null
           review_notes?: string | null
           reviewed_at?: string | null
@@ -4143,6 +4156,13 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pending_bill_uploads_paid_with_account_id_fkey"
+            columns: ["paid_with_account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
             referencedColumns: ["id"]
           },
           {
