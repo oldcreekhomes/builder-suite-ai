@@ -1,6 +1,8 @@
 import { isLateBill, todayLocalStr } from "@/lib/billIssues";
 import { useMemo, useState } from "react";
 import { CostCodeLabel } from "./CostCodeLabel";
+import { ApproverCell, type ApproverUsers } from "./ApproverCell";
+import { billApproverId } from "@/lib/billApprover";
 import { cn } from "@/lib/utils";
 import { useLots } from "@/hooks/useLots";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -289,11 +291,15 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
           notes,
           status,
           reconciled,
+          approved_by,
+          rejected_by,
           companies:vendor_id (
             company_name
           ),
           projects:project_id (
-            address
+            address,
+            accounting_manager,
+            construction_manager
           ),
           bill_attachments (
             id,
@@ -372,11 +378,15 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
           notes,
           status,
           reconciled,
+          approved_by,
+          rejected_by,
           companies:vendor_id (
             company_name
           ),
           projects:project_id (
-            address
+            address,
+            accounting_manager,
+            construction_manager
           ),
           bill_lines!inner(
             project_id,
@@ -582,6 +592,24 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
       return { breakdowns, groups };
     },
     enabled: isPaidStatus && paidBillIds.length > 0,
+  });
+
+  const approverIdFor = (b: any) => billApproverId(b);
+  const approverIds = useMemo(
+    () => Array.from(new Set((bills as any[]).map(billApproverId).filter(Boolean) as string[])).sort(),
+    [bills]
+  );
+  const { data: approverUsers } = useQuery({
+    queryKey: ['bill-approver-users', approverIds],
+    enabled: approverIds.length > 0,
+    queryFn: async () => {
+      const map: ApproverUsers = new Map();
+      for (let i = 0; i < approverIds.length; i += 150) {
+        const { data } = await supabase.from('users').select('id, first_name, last_name').in('id', approverIds.slice(i, i + 150));
+        (data || []).forEach((u: any) => map.set(u.id, u));
+      }
+      return map;
+    },
   });
 
   const paymentBreakdowns = paymentGroups?.breakdowns;
@@ -946,7 +974,7 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
   // + Delete(1) if shown
   // + PO Status(1) - always shown on all tabs
   const showPOStatusColumn = true;
-  const baseColCount = 10 + (isDraftStatus ? 1 : 0) + (showAddressColumn ? 1 : 0) + (showProjectColumn ? 1 : 0) + (showPayBillButton ? 1 : 0) + (canShowDeleteButton ? 1 : 0) + (showPOStatusColumn ? 1 : 0) + (enableBatchPayment ? 1 : 0) + (isPaidStatus ? 2 : 0);
+  const baseColCount = 11 + (isDraftStatus ? 1 : 0) + (showAddressColumn ? 1 : 0) + (showProjectColumn ? 1 : 0) + (showPayBillButton ? 1 : 0) + (canShowDeleteButton ? 1 : 0) + (showPOStatusColumn ? 1 : 0) + (enableBatchPayment ? 1 : 0) + (isPaidStatus ? 2 : 0);
   const selectedVendorName = selectedBillsForBatch.length > 0
     ? (selectedBillsForBatch[0].companies?.company_name || 'Unknown Vendor')
     : '';
@@ -1032,7 +1060,7 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
           </Tooltip>
         </TooltipProvider>
       </TableCell>
-      <TableCell className="w-44 max-w-[176px] overflow-hidden">
+      <TableCell className="w-32 max-w-[128px] overflow-hidden">
         {(() => {
           const { display, breakdown, total, count } = getCostCodeOrAccountData(bill);
           return (
@@ -1063,6 +1091,9 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
             </TooltipProvider>
           );
         })()}
+      </TableCell>
+      <TableCell className="w-12 text-center">
+        <ApproverCell userId={approverIdFor(bill)} users={approverUsers} />
       </TableCell>
       <TableCell className="w-20">
         {formatDisplayFromAny(bill.bill_date)}
@@ -1546,7 +1577,8 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
                       'Vendor'
                     )}
                   </TableHead>
-                  <TableHead className="w-44">Cost Code</TableHead>
+                  <TableHead className="w-32">Cost Code</TableHead>
+                  <TableHead className="w-12 text-center">Approver</TableHead>
                   <TableHead className="w-20">
                     {enableSorting ? (
                       <button
@@ -1769,7 +1801,7 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
                                 </Tooltip>
                               </TooltipProvider>
                             </TableCell>
-                            <TableCell className="w-44 max-w-[176px] overflow-hidden">
+                            <TableCell className="w-32 max-w-[128px] overflow-hidden">
                               <TooltipProvider>
                                 <Tooltip>
                                   <TooltipTrigger asChild>
@@ -1781,6 +1813,7 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
                                 </Tooltip>
                               </TooltipProvider>
                             </TableCell>
+                            <TableCell className="w-12 text-center" />
                             <TableCell className="w-20">
                               <TooltipProvider>
                                 <Tooltip>
@@ -1911,7 +1944,7 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
                                     </Tooltip>
                                   </TooltipProvider>
                                 </TableCell>
-                                <TableCell className="w-44 max-w-[176px] overflow-hidden">
+                                <TableCell className="w-32 max-w-[128px] overflow-hidden">
                                   <TooltipProvider>
                                     <Tooltip>
                                       <TooltipTrigger asChild>
@@ -1923,6 +1956,7 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
                                     </Tooltip>
                                   </TooltipProvider>
                                 </TableCell>
+                                <TableCell className="w-12 text-center">{childBill ? <ApproverCell userId={approverIdFor(childBill)} users={approverUsers} /> : null}</TableCell>
                                 <TableCell className="w-20">
                                   <TooltipProvider>
                                     <Tooltip>

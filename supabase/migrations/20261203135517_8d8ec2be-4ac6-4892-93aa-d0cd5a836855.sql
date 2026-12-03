@@ -1,0 +1,1 @@
+REVOKE EXECUTE ON FUNCTION public.stamp_bill_approval() FROM public, anon, authenticated;
