@@ -2,7 +2,7 @@ import { UserInitialsBadge } from "@/components/ui-shared/UserInitialsBadge";
 import { isLateBill, todayLocalStr } from "@/lib/billIssues";
 import { useMemo, useState } from "react";
 import { CostCodeLabel } from "./CostCodeLabel";
-import { ApproverCell, type ApproverUsers } from "./ApproverCell";
+import { ApproverCell, responsibleRoleFor, type ApproverUsers } from "./ApproverCell";
 import { billApproverId } from "@/lib/billApprover";
 import { cn } from "@/lib/utils";
 import { useLots } from "@/hooks/useLots";
@@ -1094,7 +1094,7 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
         })()}
       </TableCell>
       <TableCell className="w-12 text-center">
-        {isPaidStatus ? (() => { const g = paymentGroupsMap ? [...paymentGroupsMap.values()].find((x) => x.billIds.includes(bill.id)) : undefined; return <UserInitialsBadge initials={g?.createdByInitials} name={g?.createdByName} />; })() : <ApproverCell userId={approverIdFor(bill)} users={approverUsers} />}
+        {isPaidStatus ? (() => { const g = paymentGroupsMap ? [...paymentGroupsMap.values()].find((x) => x.billIds.includes(bill.id)) : undefined; return <UserInitialsBadge initials={g?.createdByInitials} name={g?.createdByName ? `${g.createdByName} — Paid` : undefined} />; })() : <ApproverCell userId={approverIdFor(bill)} users={approverUsers} role={responsibleRoleFor(bill.status)} />}
       </TableCell>
       <TableCell className="w-20">
         {formatDisplayFromAny(bill.bill_date)}
@@ -1563,7 +1563,7 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
                     )}
                   </TableHead>
                   <TableHead className="w-32">Cost Code</TableHead>
-                  <TableHead className="w-12 text-center">Approver</TableHead>
+                  <TableHead className="w-12 text-center">Responsible</TableHead>
                   <TableHead className="w-20">
                     {enableSorting ? (
                       <button
@@ -1797,7 +1797,7 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
                                 </Tooltip>
                               </TooltipProvider>
                             </TableCell>
-                            <TableCell className="w-12 text-center"><UserInitialsBadge initials={group?.createdByInitials} name={group?.createdByName} /></TableCell>
+                            <TableCell className="w-12 text-center"><UserInitialsBadge initials={group?.createdByInitials} name={group?.createdByName ? `${group.createdByName} — Paid` : undefined} /></TableCell>
                             <TableCell className="w-20">
                               <TooltipProvider>
                                 <Tooltip>
@@ -1924,7 +1924,7 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
                                     </Tooltip>
                                   </TooltipProvider>
                                 </TableCell>
-                                <TableCell className="w-12 text-center">{childBill ? <UserInitialsBadge initials={group?.createdByInitials} name={group?.createdByName} /> : null}</TableCell>
+                                <TableCell className="w-12 text-center">{childBill ? <UserInitialsBadge initials={group?.createdByInitials} name={group?.createdByName ? `${group.createdByName} — Paid` : undefined} /> : null}</TableCell>
                                 <TableCell className="w-20">
                                   <TooltipProvider>
                                     <Tooltip>
