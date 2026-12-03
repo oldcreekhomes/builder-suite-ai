@@ -31,7 +31,7 @@ export function UserInitialsBadge({ person, initials, name }: { person?: PersonL
         <TooltipTrigger asChild>
           <div className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-muted text-xs font-medium">{text}</div>
         </TooltipTrigger>
-        <TooltipContent>{name || getFullName(person) || 'Unknown'}</TooltipContent>
+        <TooltipContent className="whitespace-pre-line">{name || getFullName(person) || 'Unknown'}</TooltipContent>
       </Tooltip>
     </TooltipProvider>
   );
