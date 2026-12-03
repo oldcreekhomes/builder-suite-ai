@@ -1076,7 +1076,7 @@ const overdueToggle = (
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="bill">Bill (pay later)</SelectItem>
-              {creditCardAccounts.map((a) => (
+              {creditCardAccounts.filter((a) => !creditCardAccounts.some((c) => c.parent_id === a.id)).map((a) => (
                 <SelectItem key={a.id} value={a.id}>Paid with {a.code} - {a.name}</SelectItem>
               ))}
             </SelectContent>

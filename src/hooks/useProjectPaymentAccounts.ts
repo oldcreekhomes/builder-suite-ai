@@ -40,8 +40,25 @@ export function useProjectPaymentAccounts(projectId?: string | null) {
     },
   });
 
+  // Accounts created only for this job (e.g. job-specific credit cards).
+  const { data: projectAccounts } = useQuery({
+    queryKey: ["project-scoped-accounts", projectId],
+    enabled: !!projectId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("accounts")
+        .select("*")
+        .eq("is_active", true)
+        .eq("project_id", projectId as string)
+        .order("code");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
   return useMemo(() => {
-    const list = (accounts ?? []) as any[];
+    const list = [...((accounts ?? []) as any[]), ...((projectAccounts ?? []) as any[])]
+      .sort((a, b) => String(a.code).localeCompare(String(b.code), undefined, { numeric: true }));
     const anyHasSubtype = list.some((a) => a?.subtype);
 
     const isBank = (a: any) =>
@@ -82,5 +99,5 @@ export function useProjectPaymentAccounts(projectId?: string | null) {
       creditCardAccounts,
       paymentAccounts: [...bankAccounts, ...creditCardAccounts],
     };
-  }, [accounts, excludedIds, overrides]);
+  }, [accounts, projectAccounts, excludedIds, overrides]);
 }
