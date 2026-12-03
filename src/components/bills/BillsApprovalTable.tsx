@@ -1106,7 +1106,7 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
           );
         })()}
       </TableCell>
-      <TableCell className="w-12 text-center">
+      <TableCell className={isPaidStatus ? "w-16 text-center" : "w-12 text-center"}>
         {isPaidStatus ? (() => { const g = paymentGroupsMap ? [...paymentGroupsMap.values()].find((x) => x.billIds.includes(bill.id)) : undefined; return <PaidResponsibleCell approverIds={[(bill as any).approved_by]} users={approverUsers} payerId={g?.createdBy} payerInitials={g?.createdByInitials} payerName={g?.createdByName} />; })() : <ApproverCell userId={approverIdFor(bill)} users={approverUsers} role={responsibleRoleFor(bill.status)} />}
       </TableCell>
       <TableCell className="w-20">
@@ -1576,7 +1576,7 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
                     )}
                   </TableHead>
                   <TableHead className="w-32">Cost Code</TableHead>
-                  <TableHead className="w-12 text-center">Responsible</TableHead>
+                  <TableHead className={isPaidStatus ? "w-16 text-center" : "w-12 text-center"}>Responsible</TableHead>
                   <TableHead className="w-20">
                     {enableSorting ? (
                       <button
@@ -1829,7 +1829,7 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
                                 </Tooltip>
                               </TooltipProvider>
                             </TableCell>
-                            <TableCell className="w-12 text-center"><PaidResponsibleCell approverIds={(bills as any[]).filter((b) => group?.billIds.includes(b.id)).map((b) => b.approved_by)} users={approverUsers} payerId={group?.createdBy} payerInitials={group?.createdByInitials} payerName={group?.createdByName} /></TableCell>
+                            <TableCell className="w-16 text-center"><PaidResponsibleCell approverIds={(bills as any[]).filter((b) => group?.billIds.includes(b.id)).map((b) => b.approved_by)} users={approverUsers} payerId={group?.createdBy} payerInitials={group?.createdByInitials} payerName={group?.createdByName} /></TableCell>
                             <TableCell className="w-20">
                               <TooltipProvider>
                                 <Tooltip>
@@ -1956,7 +1956,7 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
                                     </Tooltip>
                                   </TooltipProvider>
                                 </TableCell>
-                                <TableCell className="w-12 text-center">{childBill ? <PaidResponsibleCell approverIds={[(childBill as any).approved_by]} users={approverUsers} payerId={group?.createdBy} payerInitials={group?.createdByInitials} payerName={group?.createdByName} /> : null}</TableCell>
+                                <TableCell className="w-16 text-center">{childBill ? <PaidResponsibleCell approverIds={[(childBill as any).approved_by]} users={approverUsers} payerId={group?.createdBy} payerInitials={group?.createdByInitials} payerName={group?.createdByName} /> : null}</TableCell>
                                 <TableCell className="w-20">
                                   <TooltipProvider>
                                     <Tooltip>

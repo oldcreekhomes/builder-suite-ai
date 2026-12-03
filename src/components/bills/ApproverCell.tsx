@@ -1,3 +1,4 @@
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { UserInitialsBadge, getFullName } from "@/components/ui-shared/UserInitialsBadge";
 
 export type ApproverUsers = Map<string, { first_name: string | null; last_name: string | null }>;
@@ -30,13 +31,20 @@ export function PaidResponsibleCell({ approverIds, users, payerId, payerInitials
   const tooltip = samePerson
     ? `Approved & Paid by: ${payerName || approverNames}`
     : [approverNames && `Approved by: ${approverNames}`, payerName && `Paid by: ${payerName}`].filter(Boolean).join("\n");
-  if (samePerson || approvers.length === 0) {
-    return <UserInitialsBadge initials={payerInitials} person={samePerson ? approvers[0].person : undefined} name={tooltip || undefined} />;
+  if (samePerson) {
+    return <UserInitialsBadge initials={payerInitials} person={approvers[0].person} name={tooltip || undefined} />;
   }
+  const fullTooltip = approvers.length === 0
+    ? ["Approved by: not recorded", payerName && `Paid by: ${payerName}`].filter(Boolean).join("\n")
+    : tooltip;
   return (
     <div className="inline-flex -space-x-2">
-      {approvers.map((a) => <UserInitialsBadge key={a.id} person={a.person} name={tooltip} />)}
-      {payerInitials ? <UserInitialsBadge initials={payerInitials} name={tooltip} /> : null}
+      {approvers.length === 0 ? (
+        <TooltipProvider><Tooltip><TooltipTrigger asChild>
+          <div className="inline-flex h-7 w-7 rounded-full border border-dashed border-muted-foreground/50 bg-background" />
+        </TooltipTrigger><TooltipContent className="whitespace-pre-line">{fullTooltip}</TooltipContent></Tooltip></TooltipProvider>
+      ) : approvers.map((a) => <UserInitialsBadge key={a.id} person={a.person} name={fullTooltip} />)}
+      {payerInitials ? <UserInitialsBadge initials={payerInitials} name={fullTooltip} /> : null}
     </div>
   );
 }
