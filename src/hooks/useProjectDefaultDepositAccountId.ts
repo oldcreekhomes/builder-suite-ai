@@ -14,7 +14,7 @@ export function useProjectDefaultDepositAccountId(
 ): string | null {
   const fallbackBank = useProjectDefaultBankAccountId(projectId);
 
-  const { data: depositDefault } = useQuery({
+  const { data: depositDefault, isPending } = useQuery({
     queryKey: ["project-default-deposit-account", projectId],
     enabled: !!projectId,
     queryFn: async () => {
@@ -28,5 +28,6 @@ export function useProjectDefaultDepositAccountId(
     },
   });
 
+  if (projectId && isPending) return null;
   return (depositDefault ?? fallbackBank) ?? null;
 }
