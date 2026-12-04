@@ -127,7 +127,7 @@ export function RecurringTransactionsContent({ projectId }: RecurringTransaction
           await createCheck.mutateAsync({
             checkData: {
               check_date: rt.next_date,
-              pay_to: td.pay_to || td.pay_to_name || "",
+              pay_to: td.pay_to_name || td.pay_to || "",
               bank_account_id: td.bank_account_id,
               project_id: jobId,
               amount,

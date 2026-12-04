@@ -253,6 +253,15 @@ export function JobCostActualDialog({
         );
       }
 
+      // Checks saved with a company id as payee show the company name
+      const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      const payeeIds = [...new Set([...checksMap.values()].map(c => c.pay_to).filter(v => v && uuidRe.test(v)))];
+      const checkNameById = new Map<string, string>();
+      if (payeeIds.length > 0) {
+        const { data: cos } = await supabase.from('companies').select('id, company_name').in('id', payeeIds);
+        (cos || []).forEach((c: any) => checkNameById.set(c.id, c.company_name));
+      }
+
       // Enrich deposit entries with company name and reconciled status
       const depositSourceIds = rawLines
         .filter(line => line.journal_entries.source_type === 'deposit')
@@ -304,7 +313,7 @@ export function JobCostActualDialog({
           attachments = billData?.attachments || [];
         } else if (sourceType === 'check') {
           const checkData = checksMap.get(sourceId);
-          vendor_name = checkData?.pay_to;
+          vendor_name = checkData?.pay_to ? (checkNameById.get(checkData.pay_to) ?? checkData.pay_to) : undefined;
           reconciled = checkData?.reconciled ?? line.reconciled;
           check_id = sourceId;
         } else if (sourceType === 'deposit') {
@@ -471,11 +480,11 @@ const formatCurrency = (value: number) => {
               <Table className="text-xs table-fixed" containerClassName="relative w-full">
                 <TableHeader className="sticky top-0 z-10 bg-background">
                   <TableRow>
-                    <TableHead className="w-[7%]">Type</TableHead>
-                    <TableHead className="w-[9%]">Date</TableHead>
-                    <TableHead className="w-[12%]">Name</TableHead>
-                    <TableHead className="w-[10%]">Invoice #</TableHead>
-                    <TableHead className="w-[34%]">
+                    <TableHead className="w-[6%]">Type</TableHead>
+                    <TableHead className="w-[8%]">Date</TableHead>
+                    <TableHead className="w-[17%]">Name</TableHead>
+                    <TableHead className="w-[11%]">Invoice #</TableHead>
+                    <TableHead className="w-[22%] pl-6">
                       <button 
                         className="flex items-center gap-1 hover:text-foreground text-muted-foreground transition-colors"
                         onClick={() => setDescriptionSort(prev => 
@@ -486,9 +495,9 @@ const formatCurrency = (value: number) => {
                         <ArrowUpDown className="h-3 w-3" />
                       </button>
                     </TableHead>
-                    <TableHead className="w-[6%] text-center">Files</TableHead>
-                    <TableHead className="w-[10%] text-right">Amount</TableHead>
-                    <TableHead className="w-[10%] text-right">Balance</TableHead>
+                    <TableHead className="w-[5%] text-center">Files</TableHead>
+                    <TableHead className="w-[9%] text-right">Amount</TableHead>
+                    <TableHead className="w-[9%] text-right">Balance</TableHead>
                     <TableHead className="w-[8%] text-center">Status</TableHead>
                     <TableHead className="w-[5%] text-center">Actions</TableHead>
                   </TableRow>
@@ -546,7 +555,7 @@ const formatCurrency = (value: number) => {
                         <TableCell className="max-w-0 truncate">
                           <span className="text-xs truncate block" title={line.reference_number || ''}>{line.reference_number || '-'}</span>
                         </TableCell>
-                        <TableCell className="max-w-0 truncate">
+                        <TableCell className="max-w-0 truncate pl-6">
                           <Tooltip>
                             <TooltipTrigger asChild>
                               <span className="text-xs truncate block">{line.memo || line.journal_entries.description || '-'}</span>
