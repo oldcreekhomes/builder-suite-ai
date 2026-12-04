@@ -482,9 +482,9 @@ const formatCurrency = (value: number) => {
                   <TableRow>
                     <TableHead className="w-[6%]">Type</TableHead>
                     <TableHead className="w-[8%]">Date</TableHead>
-                    <TableHead className="w-[17%]">Name</TableHead>
-                    <TableHead className="w-[11%]">Invoice #</TableHead>
-                    <TableHead className="w-[22%] pl-6">
+                    <TableHead className="w-[12%]">Name</TableHead>
+                    <TableHead className="w-[12%]">Invoice #</TableHead>
+                    <TableHead className="w-[26%]">
                       <button 
                         className="flex items-center gap-1 hover:text-foreground text-muted-foreground transition-colors"
                         onClick={() => setDescriptionSort(prev => 
@@ -555,7 +555,7 @@ const formatCurrency = (value: number) => {
                         <TableCell className="max-w-0 truncate">
                           <span className="text-xs truncate block" title={line.reference_number || ''}>{line.reference_number || '-'}</span>
                         </TableCell>
-                        <TableCell className="max-w-0 truncate pl-6">
+                        <TableCell className="max-w-0 truncate">
                           <Tooltip>
                             <TooltipTrigger asChild>
                               <span className="text-xs truncate block">{line.memo || line.journal_entries.description || '-'}</span>
