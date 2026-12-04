@@ -17,7 +17,7 @@ import { VendorSearchInput } from "@/components/VendorSearchInput";
 import { JobSearchInput } from "@/components/JobSearchInput";
 import { AccountSearchInput } from "@/components/AccountSearchInput";
 import { format } from "date-fns";
-import { CalendarIcon, Plus, Trash2, StickyNote, Loader2 } from "lucide-react";
+import { CalendarIcon, Plus, Trash2, StickyNote, Loader2, Divide } from "lucide-react";
 import { DeleteConfirmationDialog } from "@/components/ui/delete-confirmation-dialog";
 import { BillNotesDialog } from "./BillNotesDialog";
 import { cn } from "@/lib/utils";
@@ -656,6 +656,26 @@ export function EditExtractedBillDialog({
     setExpenseLines([...expenseLines, createEmptyLine('expense')]);
   };
 
+  // Split one unassigned line evenly across all lots (cent-exact; last lot takes the remainder), same as Enter Manually.
+  const splitJobCostLineEvenly = (line: LineItem) => {
+    if (lots.length < 2 || line.lot_id) return;
+    const totalCents = Math.round((Number(line.amount) || 0) * 100);
+    if (totalCents <= 0) return;
+    const per = Math.floor(totalCents / lots.length);
+    const stamp = Date.now();
+    const newLines: LineItem[] = lots.map((lot, i) => {
+      const cents = i === lots.length - 1 ? totalCents - per * (lots.length - 1) : per;
+      const amt = cents / 100;
+      return { ...line, id: `new-${stamp}-${i}`, lot_id: lot.id, quantity: 1, unit_cost: amt, amount: amt };
+    });
+    setJobCostLines(prev => {
+      const idx = prev.findIndex(l => l.id === line.id);
+      if (idx < 0) return prev;
+      return [...prev.slice(0, idx), ...newLines, ...prev.slice(idx + 1)];
+    });
+    if (!line.id.startsWith('new-')) deleteLine.mutate(line.id);
+  };
+
   const removeJobCostLine = (id: string) => {
     setJobCostLines(jobCostLines.filter(line => line.id !== id));
     if (!id.startsWith('new-')) {
@@ -1088,7 +1108,7 @@ export function EditExtractedBillDialog({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <DialogContent className="max-w-6xl max-h-[90vh] flex flex-col p-8" onOpenAutoFocus={(e) => e.preventDefault()}>
+      <DialogContent className="max-w-[95vw] w-[1500px] max-h-[90vh] flex flex-col p-8" onOpenAutoFocus={(e) => e.preventDefault()}>
         <DialogHeader>
           <DialogTitle>Edit Extracted Bill</DialogTitle>
         </DialogHeader>
@@ -1109,7 +1129,7 @@ export function EditExtractedBillDialog({
               <VendorSearchInput value={vendorId} onChange={setVendorId} />
             </div>
             <div className="space-y-2">
-              <Label>Bill Date *</Label>
+              <Label>Date *</Label>
               <Popover>
                 <PopoverTrigger asChild>
                   <Button
@@ -1135,26 +1155,15 @@ export function EditExtractedBillDialog({
               </Popover>
             </div>
             <div className="space-y-2">
-              <Label>Terms</Label>
-              <Select value={terms} onValueChange={setTerms}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="net-15">Net 15</SelectItem>
-                  <SelectItem value="net-30">Net 30</SelectItem>
-                  <SelectItem value="net-60">Net 60</SelectItem>
-                  <SelectItem value="due-on-receipt">On Receipt</SelectItem>
-                  <SelectItem value="paid-at-purchase">Paid at Purchase</SelectItem>
-                </SelectContent>
-              </Select>
+              <Label>Reference No.</Label>
+              <Input value={refNo} onChange={(e) => setRefNo(e.target.value)} />
             </div>
           </div>
 
           {/* Row 2: Due Date | Reference No. | [Attachments + Internal Notes 50/50] */}
           <div className="grid grid-cols-3 gap-4">
             <div className="space-y-2">
-              <Label>Due Date</Label>
+              <Label>Bill Due Date</Label>
               <Popover>
                 <PopoverTrigger asChild>
                   <Button
@@ -1183,8 +1192,19 @@ export function EditExtractedBillDialog({
               </Popover>
             </div>
             <div className="space-y-2">
-              <Label>Reference No.</Label>
-              <Input value={refNo} onChange={(e) => setRefNo(e.target.value)} />
+              <Label>Terms</Label>
+              <Select value={terms} onValueChange={setTerms}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="net-15">Net 15</SelectItem>
+                  <SelectItem value="net-30">Net 30</SelectItem>
+                  <SelectItem value="net-60">Net 60</SelectItem>
+                  <SelectItem value="due-on-receipt">On Receipt</SelectItem>
+                  <SelectItem value="paid-at-purchase">Paid at Purchase</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             {/* Third column: Attachments (left 50%) + Internal Notes (right 50%) */}
@@ -1333,16 +1353,17 @@ export function EditExtractedBillDialog({
               <Table containerClassName="relative w-full">
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="w-[210px]">Cost Code</TableHead>
+                      <TableHead className="w-[300px]">Cost Code</TableHead>
                       <TableHead className="w-[240px]">Description</TableHead>
                       <TableHead className="w-[90px]">Quantity</TableHead>
-                      <TableHead className="w-[100px]">Unit Cost</TableHead>
+                      <TableHead className="w-[100px]">Cost</TableHead>
                       <TableHead className="w-[100px]">Total</TableHead>
                       
                       {showAddressColumn && <TableHead className="w-[130px]">Address</TableHead>}
                       {showPOSelection && <TableHead className="w-[180px]">Purchase Order</TableHead>}
                       {showPOSelection && <TableHead className="w-[55px] text-center">Match</TableHead>}
-                      <TableHead className="w-[50px] text-center">Actions</TableHead>
+                      {showAddressColumn && <TableHead className="w-[50px]"></TableHead>}
+                      <TableHead className="w-[60px] text-center">Action</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1540,6 +1561,24 @@ export function EditExtractedBillDialog({
                               {group.poConfidence}%
                             </span>
                           ) : null}
+                        </TableCell>
+                      )}
+                      {showAddressColumn && (
+                        <TableCell className="text-center">
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-8 w-8 p-0"
+                                disabled={!singleLine || !!singleLine.lot_id || (Number(singleLine.amount) || 0) <= 0}
+                                onClick={() => singleLine && splitJobCostLineEvenly(singleLine)}
+                              >
+                                <Divide className="h-4 w-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent><p>Split evenly across all addresses</p></TooltipContent>
+                          </Tooltip>
                         </TableCell>
                       )}
                       <TableCell>
