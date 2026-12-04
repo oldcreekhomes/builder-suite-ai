@@ -60,6 +60,8 @@ function normalizeVendorName(name: string): string {
   return name
     .toLowerCase()
     .trim()
+    .replace(/^(https?:\/\/)?(www\.)?/, '') // Drop URL prefix (www.amazon.com -> amazon.com)
+    .replace(/\.(com|net|org|us|biz|co|io|shop|store)\b/g, ' ') // Drop web domains (Amazon.com -> Amazon)
     .replace(/[^a-z0-9\s]/g, '') // Remove all non-alphanumeric except spaces (including +)
     .replace(/\s+/g, ' ') // Normalize whitespace
     .replace(/\b(llc|inc|incorporated|corp|corporation|ltd|limited|co|company)\b/gi, '') // Remove common suffixes
