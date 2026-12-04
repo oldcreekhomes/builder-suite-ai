@@ -8,7 +8,9 @@ import { format } from "date-fns";
 import { formatDateSafe } from "@/utils/dateOnly";
 import { useAuth } from "@/hooks/useAuth";
 import { useClosedPeriodCheck } from "@/hooks/useClosedPeriodCheck";
-import { ArrowUpDown, Check, Lock } from "lucide-react";
+import { ArrowUpDown, Check, Lock, Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { useEffect } from "react";
 import { TableRowActions } from "@/components/ui/table-row-actions";
 import { useState, useMemo } from "react";
 import { EditBillDialog } from "@/components/bills/EditBillDialog";
@@ -73,6 +75,8 @@ export function JobCostActualDialog({
   const [editingCheckId, setEditingCheckId] = useState<string | null>(null);
   const [selectedTxn, setSelectedTxn] = useState<{ txn: any; balance: number } | null>(null);
   const [descriptionSort, setDescriptionSort] = useState<'asc' | 'desc' | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  useEffect(() => { if (!isOpen) setSearchQuery(""); }, [isOpen]);
   const { isDateLocked } = useClosedPeriodCheck(projectId);
   const { deleteCheck } = useChecks();
 
@@ -463,10 +467,19 @@ const formatCurrency = (value: number) => {
     <>
       <Dialog open={isOpen} onOpenChange={onClose}>
         <DialogContent className="max-w-7xl max-h-[80vh] flex flex-col">
-          <DialogHeader>
+          <DialogHeader className="flex flex-row items-center justify-between space-y-0 pr-8">
             <DialogTitle className="text-base font-semibold">
               {costCode} - {costCodeName}
             </DialogTitle>
+            <div className="relative">
+              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="h-9 w-52 pl-8"
+              />
+            </div>
           </DialogHeader>
 
           <div className="flex-1 overflow-auto min-h-0">
@@ -505,6 +518,16 @@ const formatCurrency = (value: number) => {
                 <TableBody>
                   {sortedLines?.map((line, index) => {
                     const netAmount = line.debit - line.credit;
+                    const q = searchQuery.trim().toLowerCase();
+                    if (q) {
+                      const hay = [
+                        getTransactionTypeLabel(line.source_type || ''),
+                        formatDateSafe(line.journal_entries.entry_date, 'MM/dd/yyyy'),
+                        line.vendor_name, line.reference_number, line.memo,
+                        netAmount.toFixed(2), Math.abs(netAmount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+                      ].filter(Boolean).join(' ').toLowerCase();
+                      if (!hay.includes(q)) return null;
+                    }
                     
                     return (
                       <TableRow

@@ -6,7 +6,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format } from "date-fns";
-import { CalendarIcon, FileDown, ChevronDown, ChevronRight } from "lucide-react";
+import { CalendarIcon, FileDown, ChevronDown, ChevronRight, Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
@@ -50,6 +51,7 @@ export function AccountsPayableContent({ projectId, onHeaderActionChange, asOfDa
   const { user, session, loading: authLoading } = useAuth();
   const [selectedLotId, setSelectedLotId] = useState<string | null>("__total__");
   const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const [expandedBuckets, setExpandedBuckets] = useState<Set<string>>(new Set(['1-30', '31-60', '61-90', '>90']));
   const { toast } = useToast();
 
@@ -591,7 +593,23 @@ export function AccountsPayableContent({ projectId, onHeaderActionChange, asOfDa
             </p>
           ) : (
             <div className="space-y-4">
-              {(Object.entries(agingBuckets) as [keyof typeof agingBuckets, APAgingBill[]][]).map(([bucketKey, bills]) => {
+              <div className="flex justify-end">
+                <div className="relative">
+                  <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Search..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="h-9 w-52 pl-8"
+                  />
+                </div>
+              </div>
+              {(Object.entries(agingBuckets) as [keyof typeof agingBuckets, APAgingBill[]][]).map(([bucketKey, allBills]) => {
+                const q = searchQuery.trim().toLowerCase();
+                const bills = q
+                  ? allBills.filter(b => [b.vendorName, b.referenceNumber, b.openBalance.toFixed(2), formatCurrency(b.openBalance)]
+                      .filter(Boolean).join(' ').toLowerCase().includes(q))
+                  : allBills;
                 if (bills.length === 0) return null;
                 const bucketTotal = bills.reduce((sum, bill) => sum + bill.openBalance, 0);
                 const isExpanded = expandedBuckets.has(bucketKey);
