@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useCostCodeSearch } from "@/hooks/useCostCodeSearch";
 import { resolveCostCode } from "@/lib/costCodeMatch";
+import { useVendorCostCodeUsage } from "@/hooks/useVendorCostCodeUsage";
 
 interface CostCodeSearchInputProps {
   value: string;
@@ -11,6 +12,8 @@ interface CostCodeSearchInputProps {
   onCostCodeSelect?: (costCode: { id: string; code: string; name: string }) => void;
   placeholder?: string;
   className?: string;
+  /** When set, codes this vendor was used on are listed first. */
+  vendorId?: string | null;
 }
 
 export function CostCodeSearchInput({ 
@@ -18,7 +21,8 @@ export function CostCodeSearchInput({
   onChange, 
   onCostCodeSelect,
   placeholder = "Cost Code",
-  className 
+  className,
+  vendorId
 }: CostCodeSearchInputProps) {
   const [searchQuery, setSearchQuery] = useState(value);
   const [showResults, setShowResults] = useState(false);
@@ -33,6 +37,7 @@ export function CostCodeSearchInput({
   // values apart from values the parent loaded or set itself.
   const typedRef = useRef<string | null>(null);
   const { costCodes, loading } = useCostCodeSearch();
+  const { data: vendorUsage = [] } = useVendorCostCodeUsage(vendorId);
 
   useEffect(() => {
     setMounted(true);
@@ -78,6 +83,15 @@ export function CostCodeSearchInput({
           )
         );
       })();
+
+  // Codes used with this vendor before, most used first; the rest follow.
+  const usageById = new Map(vendorUsage.map((u, i) => [u.id, { count: u.count, rank: i }]));
+  const vendorCodes = filteredCostCodes
+    .filter((cc) => usageById.has(cc.id))
+    .sort((a, b) => usageById.get(a.id)!.rank - usageById.get(b.id)!.rank);
+  const otherCodes = vendorCodes.length > 0
+    ? filteredCostCodes.filter((cc) => !usageById.has(cc.id))
+    : filteredCostCodes;
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newValue = e.target.value;
@@ -185,7 +199,30 @@ export function CostCodeSearchInput({
           onMouseDown={(e) => e.stopPropagation()}
           onWheel={(e) => e.stopPropagation()}
         >
-          {filteredCostCodes.map((costCode) => (
+          {vendorCodes.length > 0 && (
+            <div className="px-4 py-1.5 text-xs font-medium text-muted-foreground border-b bg-muted/50">Used with this vendor</div>
+          )}
+          {vendorCodes.map((costCode, i) => (
+            <button
+              key={`v-${costCode.id}`}
+              type="button"
+              className="flex w-full items-center justify-between gap-2 px-4 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+              onMouseDown={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                handleSelectCostCode(costCode);
+              }}
+            >
+              <span className="font-medium truncate">{costCode.code} - {costCode.name}</span>
+              <span className="shrink-0 text-xs text-muted-foreground">
+                {i === 0 ? "Suggested · " : ""}{usageById.get(costCode.id)!.count}×
+              </span>
+            </button>
+          ))}
+          {vendorCodes.length > 0 && otherCodes.length > 0 && (
+            <div className="px-4 py-1.5 text-xs font-medium text-muted-foreground border-y bg-muted/50">All cost codes</div>
+          )}
+          {otherCodes.map((costCode) => (
             <button
               key={costCode.id}
               type="button"

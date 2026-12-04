@@ -1373,6 +1373,7 @@ export function EditExtractedBillDialog({
                     <TableRow key={group.children.map(c => c.id).join(',')}>
                        <TableCell>
                          <CostCodeSearchInput
+                           vendorId={vendorId}
                            value={group.cost_code_display || ""}
                            onChange={(value) => {
                              if (singleLine) {

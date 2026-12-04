@@ -815,6 +815,7 @@ export function ManualBillEntry() {
                   )}>
                     <div className="col-span-5">
                       <CostCodeSearchInput
+                        vendorId={vendorId}
                         value={row.account}
                         onChange={(value) => updateJobCostRow(row.id, 'account', value)}
                         onCostCodeSelect={(costCode) => {
