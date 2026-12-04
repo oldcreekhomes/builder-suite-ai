@@ -37,10 +37,9 @@ function TruncCell({ text, className = "" }: { text: string; className?: string 
 
 interface RecurringTransactionsContentProps {
   projectId?: string;
-  onEnterTransaction?: (rt: RecurringTransaction) => void;
 }
 
-export function RecurringTransactionsContent({ projectId, onEnterTransaction }: RecurringTransactionsContentProps) {
+export function RecurringTransactionsContent({ projectId }: RecurringTransactionsContentProps) {
   const { recurringTransactions, dueTransactions, isLoading, deleteRecurring, toggleActive, advanceNextDate } = useRecurringTransactions(projectId);
   const { createCheck } = useChecks();
   const { createCreditCard } = useCreditCards(projectId);
@@ -291,11 +290,6 @@ export function RecurringTransactionsContent({ projectId, onEnterTransaction }: 
                   <TableCell className="text-center">
                     <TableRowActions
                       actions={[
-                        {
-                          label: "Enter Now",
-                          onClick: () => onEnterTransaction?.(rt),
-                          hidden: !due || !onEnterTransaction,
-                        },
                         {
                           label: "Edit",
                           onClick: () => setEditing(rt),

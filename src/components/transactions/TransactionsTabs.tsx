@@ -71,7 +71,7 @@ function TransactionsTabsInner({ projectId }: TransactionsTabsProps) {
             {active === "make-deposits" && <MakeDepositsContent projectId={projectId} activeTab={active} />}
             {active === "credit-cards" && <CreditCardsContent projectId={projectId} recurringTemplate={recurringTemplate} onClearTemplate={() => setRecurringTemplate(null)} />}
             {active === "reconcile-accounts" && <ReconcileAccountsContent projectId={projectId} />}
-            {active === "recurring" && <RecurringTransactionsContent projectId={projectId} onEnterTransaction={handleEnterRecurring} />}
+            {active === "recurring" && <RecurringTransactionsContent projectId={projectId} />}
           </div>
         </div>
       </div>
