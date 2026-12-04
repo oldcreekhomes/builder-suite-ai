@@ -178,6 +178,12 @@ export function RecurringTransactionsContent({ projectId }: RecurringTransaction
   };
   const accountLabel = typeFilter === "credit_card" ? "Credit Card Account" : typeFilter === "check" ? "Bank Account" : "Paid From";
 
+  // Column widths (with the 3% checkbox and 5% actions columns) must sum to 100%,
+  // otherwise the fixed-layout table grows past its container and shows a horizontal scrollbar.
+  const w = projectId
+    ? { vendor: "w-[12%]", account: "w-[15%]", desc: "w-[19%]", paidFrom: "w-[16%]", project: "w-[11%]", type: "w-[7%]", total: "w-[8%]", freq: "w-[7%]", next: "w-[8%]" }
+    : { vendor: "w-[10%]", account: "w-[13%]", desc: "w-[17%]", paidFrom: "w-[14%]", project: "w-[11%]", type: "w-[6%]", total: "w-[7%]", freq: "w-[6%]", next: "w-[8%]" };
+
   const formatFrequency = (freq: string) => {
     return freq.charAt(0).toUpperCase() + freq.slice(1);
   };
@@ -230,7 +236,7 @@ export function RecurringTransactionsContent({ projectId }: RecurringTransaction
         <Table className="table-fixed">
           <TableHeader>
             <TableRow>
-              <TableHead className="w-10">
+              <TableHead className="w-[3%]">
                 <Checkbox
                   aria-label="Select all due"
                   checked={allSelected}
@@ -238,16 +244,16 @@ export function RecurringTransactionsContent({ projectId }: RecurringTransaction
                   onCheckedChange={(v) => setSelected(v ? new Set(selectable.map((rt) => rt.id)) : new Set())}
                 />
               </TableHead>
-              <TableHead className="w-[12%]">Vendor</TableHead>
-              <TableHead className="w-[16%]">Account</TableHead>
-              <TableHead className="w-[21%]">Description</TableHead>
-              <TableHead className="w-[18%]">{accountLabel}</TableHead>
-              {!projectId && <TableHead className="w-[12%]">Project</TableHead>}
-              <TableHead className="w-[8%]">Type</TableHead>
-              <TableHead className="w-[8%]">Total</TableHead>
-              <TableHead className="w-[7%]">Frequency</TableHead>
-              <TableHead className="w-[8%]">Next Date</TableHead>
-              <TableHead className="w-14 text-center">Actions</TableHead>
+              <TableHead className={w.vendor}>Vendor</TableHead>
+              <TableHead className={w.account}>Account</TableHead>
+              <TableHead className={w.desc}>Description</TableHead>
+              <TableHead className={w.paidFrom}>{accountLabel}</TableHead>
+              {!projectId && <TableHead className={w.project}>Project</TableHead>}
+              <TableHead className={w.type}>Type</TableHead>
+              <TableHead className={w.total}>Total</TableHead>
+              <TableHead className={w.freq}>Frequency</TableHead>
+              <TableHead className={w.next}>Next Date</TableHead>
+              <TableHead className="w-[5%] text-center">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
