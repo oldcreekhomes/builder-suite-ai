@@ -329,15 +329,23 @@ export function RecurringTransactionsContent({ projectId, onEnterTransaction }: 
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Are you sure you want to enter {selectedItems.length === 1 ? "this transaction" : `these ${selectedItems.length} transactions`}?</AlertDialogTitle>
-            <AlertDialogDescription>Each one is entered as its own separate transaction on its due date.</AlertDialogDescription>
           </AlertDialogHeader>
-          <div className="max-h-64 overflow-y-auto space-y-1 text-sm">
+          <div className="max-h-72 overflow-y-auto rounded-md border divide-y">
             {selectedItems.map((rt) => (
-              <div key={rt.id} className="flex justify-between gap-4">
-                <span className="truncate">{plain(vendorOf(rt))} · {format(toDateLocal(rt.next_date), "MM/dd/yyyy")}</span>
-                <span>${Number(rt.template_data?.amount ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              <div key={rt.id} className="flex items-center justify-between gap-4 px-3 py-2.5 bg-muted/30 hover:bg-muted/60 transition-colors">
+                <div className="min-w-0">
+                  <div className="font-medium text-sm truncate">{plain(vendorOf(rt))}</div>
+                  <div className="text-xs text-muted-foreground truncate">
+                    {format(toDateLocal(rt.next_date), "MM/dd/yyyy")}{rt.name ? ` · ${rt.name}` : ""}
+                  </div>
+                </div>
+                <span className="font-semibold text-sm tabular-nums shrink-0">${Number(rt.template_data?.amount ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
               </div>
             ))}
+            <div className="flex items-center justify-between px-3 py-2.5 bg-muted/60">
+              <span className="text-sm font-medium">Total</span>
+              <span className="font-semibold text-sm tabular-nums">${(Math.round(selectedItems.reduce((s, rt) => s + Number(rt.template_data?.amount ?? 0), 0) * 100) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+            </div>
           </div>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={entering}>Cancel</AlertDialogCancel>
