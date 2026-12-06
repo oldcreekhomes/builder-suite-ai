@@ -1,3 +1,5 @@
+import { LotSplitButton } from '@/components/bills/LotSplitButton';
+import { type SplitLot } from '@/lib/lotSplit';
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useUnsavedChangesContext } from "@/contexts/UnsavedChangesContext";
@@ -16,7 +18,7 @@ import { CostCodeSearchInput } from "@/components/CostCodeSearchInput";
 import { Badge } from "@/components/ui/badge";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { useJournalEntries } from "@/hooks/useJournalEntries";
-import { CalendarIcon, Plus, Trash2, CheckCircle, AlertCircle, ChevronLeft, ChevronRight, Search, Lock, Divide } from "lucide-react";
+import { CalendarIcon, Plus, Trash2, CheckCircle, AlertCircle, ChevronLeft, ChevronRight, Search, Lock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -264,8 +266,8 @@ export const JournalEntryForm = ({ projectId, activeTab: parentActiveTab }: Jour
     }
   };
 
-  const splitJobCostLineEvenly = (id: string) => {
-    if (lots.length < 2) return;
+  const splitJobCostLineEvenly = (id: string, selectedLots: SplitLot[], amounts: number[]) => {
+    if (selectedLots.length === 0) return;
     const source = jobCostLines.find(l => l.id === id);
     if (!source) return;
     const debitVal = parseFloat(source.debit) || 0;
@@ -273,10 +275,8 @@ export const JournalEntryForm = ({ projectId, activeTab: parentActiveTab }: Jour
     if (debitVal <= 0 && creditVal <= 0) return;
     const total = debitVal > 0 ? debitVal : creditVal;
     const isDebit = debitVal > 0;
-    const perLot = Math.floor((total / lots.length) * 100) / 100;
-    const remainder = Math.round((total - perLot * (lots.length - 1)) * 100) / 100;
-    const newLines: JournalLine[] = lots.map((lot, idx) => {
-      const amt = (idx === lots.length - 1 ? remainder : perLot).toFixed(2);
+    const newLines: JournalLine[] = selectedLots.map((lot, idx) => {
+      const amt = amounts[idx].toFixed(2);
       return {
         id: crypto.randomUUID(),
         line_type: 'job_cost',
@@ -296,7 +296,7 @@ export const JournalEntryForm = ({ projectId, activeTab: parentActiveTab }: Jour
     ]);
     toast({
       title: "Row Split",
-      description: `Split $${total.toFixed(2)} evenly across ${lots.length} addresses`,
+      description: `Split $${total.toFixed(2)} evenly across ${selectedLots.length} addresses`,
     });
   };
 
@@ -850,23 +850,13 @@ export const JournalEntryForm = ({ projectId, activeTab: parentActiveTab }: Jour
                                 <Tooltip>
                                   <TooltipTrigger asChild>
                                     <span>
-                                      <Button
-                                        type="button"
-                                        onClick={() => splitJobCostLineEvenly(line.id)}
-                                        size="sm"
-                                        variant="ghost"
-                                        className="h-10 w-10 p-0"
-                                        disabled={
-                                          !!line.lot_id ||
-                                          ((parseFloat(line.debit) || 0) <= 0 && (parseFloat(line.credit) || 0) <= 0)
-                                        }
-                                      >
-                                        <Divide className="h-4 w-4" />
-                                      </Button>
+                                      <LotSplitButton lots={lots} total={(parseFloat(line.debit) || 0) || (parseFloat(line.credit) || 0)}
+                                        selectedLotIds={line.lot_id ? [line.lot_id] : []}
+                                        onSplit={(selected, amounts) => splitJobCostLineEvenly(line.id, selected, amounts)} />
                                     </span>
                                   </TooltipTrigger>
                                   <TooltipContent>
-                                    <p>Split evenly across all addresses</p>
+                                    <p>Split evenly across selected lots</p>
                                   </TooltipContent>
                                 </Tooltip>
                               </TooltipProvider>

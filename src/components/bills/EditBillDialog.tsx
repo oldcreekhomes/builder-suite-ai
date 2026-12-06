@@ -1,3 +1,5 @@
+import { LotSplitButton } from '@/components/bills/LotSplitButton';
+import { lotSelectionLabel, type SplitLot } from '@/lib/lotSplit';
 import { jobCostLinesMissingLot, missingLotMessage } from '@/lib/billLotRequired';
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -15,7 +17,7 @@ import { displayMatchesCostCode } from "@/lib/costCodeMatch";
 import { VendorSearchInput } from "@/components/VendorSearchInput";
 import { JobSearchInput } from "@/components/JobSearchInput";
 import { format, addDays } from "date-fns";
-import { CalendarIcon, Plus, Trash2, StickyNote, Divide } from "lucide-react";
+import { CalendarIcon, Plus, Trash2, StickyNote } from "lucide-react";
 import { getFileIcon, getFileIconColor, getCleanFileName } from '@/components/bidding/utils/fileIconUtils';
 import { cn } from "@/lib/utils";
 import { AccountSearchInput } from "@/components/AccountSearchInput";
@@ -334,48 +336,21 @@ export function EditBillDialog({ open, onOpenChange, billId }: EditBillDialogPro
     }
   };
 
-  const splitJobCostRowEvenly = (rowId: string) => {
-    const rowToSplit = jobCostRows.find(r => r.id === rowId);
-    if (!rowToSplit || lots.length < 2) return;
-
-    const originalAmount = parseFloat(rowToSplit.amount) || 0;
-    const originalQty = parseFloat(rowToSplit.quantity) || 1;
-    const totalValue = Math.round(originalAmount * originalQty * 100) / 100;
-    if (totalValue <= 0) return;
-
-    const perLotAmount = Math.floor((totalValue / lots.length) * 100) / 100;
-    const remainder = Math.round((totalValue - perLotAmount * (lots.length - 1)) * 100) / 100;
-
-    const newRows: ExpenseRow[] = lots.map((lot, index) => ({
-      id: `${rowId}_split_${lot.id}_${Date.now()}`,
-      account: rowToSplit.account,
-      accountId: rowToSplit.accountId,
-      project: rowToSplit.project,
-      projectId: rowToSplit.projectId,
-      lotId: lot.id,
-      purchaseOrderId: rowToSplit.purchaseOrderId,
-      purchaseOrderLineId: rowToSplit.purchaseOrderLineId,
-      quantity: '1',
-      amount: (index === lots.length - 1 ? remainder : perLotAmount).toFixed(2),
-      memo: rowToSplit.memo,
-      sourceDbId: rowToSplit.dbId || rowToSplit.sourceDbId,
+  const splitJobCostRowEvenly = (rows: ExpenseRow[], selectedLots: SplitLot[], amounts: number[]) => {
+    const source = rows[0];
+    if (!source || selectedLots.length === 0) return;
+    const ids = new Set(rows.map(r => r.id));
+    const newRows: ExpenseRow[] = selectedLots.map((lot, index) => ({
+      ...source, id: crypto.randomUUID(), dbId: undefined,
+      sourceDbId: source.dbId || source.sourceDbId,
+      lotId: lot.id, quantity: '1', amount: amounts[index].toFixed(2),
     }));
-
-    const rowIndex = jobCostRows.findIndex(r => r.id === rowId);
-    setJobCostRows([
-      ...jobCostRows.slice(0, rowIndex),
-      ...newRows,
-      ...jobCostRows.slice(rowIndex + 1),
-    ]);
-
-    if (rowToSplit.dbId) {
-      setDeletedLineIds([...deletedLineIds, rowToSplit.dbId]);
-    }
-
-    toast({
-      title: "Row Split",
-      description: `Split $${totalValue.toFixed(2)} evenly across ${lots.length} addresses`,
+    setJobCostRows(prev => {
+      const index = prev.findIndex(r => ids.has(r.id));
+      if (index < 0) return prev;
+      return [...prev.slice(0, index), ...newRows, ...prev.slice(index).filter(r => !ids.has(r.id))];
     });
+    setDeletedLineIds(prev => [...new Set([...prev, ...rows.flatMap(r => r.dbId ? [r.dbId] : [])])]);
   };
 
   const updateJobCostRow = (id: string, field: keyof ExpenseRow, value: string) => {
@@ -1159,7 +1134,7 @@ export function EditBillDialog({ open, onOpenChange, billId }: EditBillDialogPro
                                   <Tooltip>
                                     <TooltipTrigger asChild>
                                       <span className="text-sm font-medium underline decoration-dotted cursor-help">
-                                        All {group.children.length} lots
+                                        {lotSelectionLabel(group.children.map(child => child.lotId || ''), lots)}
                                       </span>
                                     </TooltipTrigger>
                                     <TooltipContent className="max-w-xs">
@@ -1237,23 +1212,13 @@ export function EditBillDialog({ open, onOpenChange, billId }: EditBillDialogPro
                                 <Tooltip>
                                   <TooltipTrigger asChild>
                                     <span>
-                                      <Button
-                                        onClick={() => singleRow && splitJobCostRowEvenly(singleRow.id)}
-                                        size="sm"
-                                        variant="ghost"
-                                        className="h-8 w-8 p-0"
-                                        disabled={
-                                          !singleRow ||
-                                          !!singleRow.lotId ||
-                                          ((parseFloat(singleRow.amount) || 0) * (parseFloat(singleRow.quantity) || 1)) <= 0
-                                        }
-                                      >
-                                        <Divide className="h-4 w-4" />
-                                      </Button>
+                                      <LotSplitButton lots={lots} total={group.amount}
+                                        selectedLotIds={group.children.map(child => child.lotId || '')}
+                                        onSplit={(selected, amounts) => splitJobCostRowEvenly(group.children, selected, amounts)} />
                                     </span>
                                   </TooltipTrigger>
                                   <TooltipContent>
-                                    <p>Split evenly across all addresses</p>
+                                    <p>Split evenly across selected lots</p>
                                   </TooltipContent>
                                 </Tooltip>
                               </TableCell>

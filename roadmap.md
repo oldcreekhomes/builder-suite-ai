@@ -1,6 +1,7 @@
 # Roadmap
 
 ## In progress
+- [x] Selective lot splits: range/checklist, cent-exact preview, reallocation and accurate subset labels across bills and journal entries; 15 tests passed and nested selector verified desktop/mobile; signed-in Nob Hill saving unavailable with external auth.
 - [x] Distinct credit card refund heading, selected toggle and total using themed emerald cues; accounting behavior unchanged.
 - [x] Fix lot-split bill editing without silent total changes; 18 tests and real input browser checks passed; audit of 2,985 bills across 19 jobs delivered (5 documented related incidents, 5 suspected double-line records, 7 other mismatches); no historical records changed; authenticated save/payment verification and undocumented historical incidents unavailable.
 - [x] Reconciliation Review: vendor credits on payments counted permanently (saved payment totals; clearing tags credit side; past months backfilled; OW Nov–Mar match statements; 3 tests passed)

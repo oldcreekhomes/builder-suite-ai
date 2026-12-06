@@ -1,3 +1,5 @@
+import { LotSplitButton } from '@/components/bills/LotSplitButton';
+import { lotSelectionLabel, type SplitLot } from '@/lib/lotSplit';
 import { jobCostLinesMissingLot, missingLotMessage } from '@/lib/billLotRequired';
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useParams } from "react-router-dom";
@@ -17,7 +19,7 @@ import { VendorSearchInput } from "@/components/VendorSearchInput";
 import { JobSearchInput } from "@/components/JobSearchInput";
 import { AccountSearchInput } from "@/components/AccountSearchInput";
 import { format } from "date-fns";
-import { CalendarIcon, Plus, Trash2, StickyNote, Loader2, Divide } from "lucide-react";
+import { CalendarIcon, Plus, Trash2, StickyNote, Loader2 } from "lucide-react";
 import { DeleteConfirmationDialog } from "@/components/ui/delete-confirmation-dialog";
 import { BillNotesDialog } from "./BillNotesDialog";
 import { cn } from "@/lib/utils";
@@ -656,24 +658,20 @@ export function EditExtractedBillDialog({
     setExpenseLines([...expenseLines, createEmptyLine('expense')]);
   };
 
-  // Split one unassigned line evenly across all lots (cent-exact; last lot takes the remainder), same as Enter Manually.
-  const splitJobCostLineEvenly = (line: LineItem) => {
-    if (lots.length < 2 || line.lot_id) return;
-    const totalCents = Math.round((Number(line.amount) || 0) * 100);
-    if (totalCents <= 0) return;
-    const per = Math.floor(totalCents / lots.length);
-    const stamp = Date.now();
-    const newLines: LineItem[] = lots.map((lot, i) => {
-      const cents = i === lots.length - 1 ? totalCents - per * (lots.length - 1) : per;
-      const amt = cents / 100;
-      return { ...line, id: `new-${stamp}-${i}`, lot_id: lot.id, quantity: 1, unit_cost: amt, amount: amt };
-    });
+  const splitJobCostLineEvenly = (lines: LineItem[], selectedLots: SplitLot[], amounts: number[]) => {
+    const source = lines[0];
+    if (!source || selectedLots.length === 0) return;
+    const ids = new Set(lines.map(l => l.id));
+    const newLines: LineItem[] = selectedLots.map((lot, i) => ({
+      ...source, id: `new-${crypto.randomUUID()}`, lot_id: lot.id,
+      quantity: 1, unit_cost: amounts[i], amount: amounts[i],
+    }));
     setJobCostLines(prev => {
-      const idx = prev.findIndex(l => l.id === line.id);
-      if (idx < 0) return prev;
-      return [...prev.slice(0, idx), ...newLines, ...prev.slice(idx + 1)];
+      const index = prev.findIndex(l => ids.has(l.id));
+      if (index < 0) return prev;
+      return [...prev.slice(0, index), ...newLines, ...prev.slice(index).filter(l => !ids.has(l.id))];
     });
-    if (!line.id.startsWith('new-')) deleteLine.mutate(line.id);
+    lines.forEach(line => { if (!line.id.startsWith('new-')) deleteLine.mutate(line.id); });
   };
 
   const removeJobCostLine = (id: string) => {
@@ -1451,7 +1449,7 @@ export function EditExtractedBillDialog({
                               <Tooltip>
                                 <TooltipTrigger asChild>
                                   <span className="text-sm font-medium underline decoration-dotted cursor-help">
-                                    All {group.children.length} lots
+                                    {lotSelectionLabel(group.children.map(child => child.lot_id || ''), lots)}
                                   </span>
                                 </TooltipTrigger>
                                 <TooltipContent className="max-w-xs">
@@ -1568,17 +1566,11 @@ export function EditExtractedBillDialog({
                         <TableCell className="text-center">
                           <Tooltip>
                             <TooltipTrigger asChild>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="h-8 w-8 p-0"
-                                disabled={!singleLine || !!singleLine.lot_id || (Number(singleLine.amount) || 0) <= 0}
-                                onClick={() => singleLine && splitJobCostLineEvenly(singleLine)}
-                              >
-                                <Divide className="h-4 w-4" />
-                              </Button>
+                              <LotSplitButton lots={lots} total={group.amount}
+                                selectedLotIds={group.children.map(child => child.lot_id || '')}
+                                onSplit={(selected, amounts) => splitJobCostLineEvenly(group.children, selected, amounts)} />
                             </TooltipTrigger>
-                            <TooltipContent><p>Split evenly across all addresses</p></TooltipContent>
+                            <TooltipContent><p>Split evenly across selected lots</p></TooltipContent>
                           </Tooltip>
                         </TableCell>
                       )}

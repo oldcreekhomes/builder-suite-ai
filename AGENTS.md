@@ -29,3 +29,5 @@
 - Receipts paid by card go through Enter with ML: the upload's `paid_with_account_id` is copied to `bills.paid_with_account_id` by `approve_pending_bill`, and Review approval (`useBills.approveBill`) pays the bill on that card at the bill date via `payMultipleBills`; this reuses bill posting and payment logic instead of a separate receipt flow.
 - Cost code pickers given a `vendorId` list that vendor's past bill-line codes first ("Used with this vendor", top one Suggested) via `useVendorCostCodeUsage`; suggestions come from real history, so multi-code vendors are never forced to one code.
 - Entering due memorized transactions from Recurring posts each selected item as its own check or card charge (via `createCheck`/`createCreditCard`, lines from `src/lib/recurringEntry.ts`) dated on its due date, then advances its Next Date; items are never merged, so each reconciles 1:1.
+
+- Lot division uses shared `LotSplitButton` and `lotSplit` range/cent math across bill forms and journal entries; only selected project lots receive allocations and grouped reallocation replaces existing children without changing invoice totals.
