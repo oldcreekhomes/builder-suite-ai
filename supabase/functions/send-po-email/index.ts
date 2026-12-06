@@ -225,6 +225,13 @@ const generatePOEmailHTML = (data: any, purchaseOrderId?: string, companyId?: st
   const lineItems = data.lineItems || [];
   const singleDescription = lineItems.length === 1 ? String(lineItems[0]?.description || '').trim() : '';
   const money = (n: any) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  // Mail clients auto-link street addresses, phone numbers and emails and recolor
+  // them blue. Wrapping each one in an explicit anchor with inline color and
+  // text-decoration:none keeps them in the email's own black/white palette.
+  const mapsUrl = (addr: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}`;
+  const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`;
+  const plainLink = (href: string, color: string, label: string, extra = '') =>
+    `<a href="${href}" style="color: ${color}; text-decoration: none; ${extra}">${label}</a>`;
   
   // Email title changes based on status
   let emailTitle = 'Purchase Order';
@@ -282,7 +289,7 @@ const generatePOEmailHTML = (data: any, purchaseOrderId?: string, companyId?: st
                     <tr>
                         <td align="center" style="padding: 40px 30px; background-color: #000000; margin: 0;">
                             <h1 style="color: #ffffff; font-size: 28px; font-weight: 700; margin: 0 0 10px 0; line-height: 1.2; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">${emailTitle}</h1>
-                            <p style="color: #cccccc; font-size: 16px; margin: 0; line-height: 1.4; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">${projectAddress}</p>
+                            <p style="font-size: 16px; margin: 0; line-height: 1.4; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">${plainLink(mapsUrl(projectAddress), '#ffffff', projectAddress, 'font-size: 16px; line-height: 1.4; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Arial, sans-serif;')}</p>
                         </td>
                     </tr>
                     
@@ -312,14 +319,14 @@ const generatePOEmailHTML = (data: any, purchaseOrderId?: string, companyId?: st
                                                         <tr>
                                                             <td style="margin: 0; padding: 0 0 8px 0;">
                                                                 <span style="color: #666666; font-weight: 500; display: inline-block; width: 120px; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">Project Address:</span>
-                                                                <span style="color: #000000; font-weight: 600; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">${projectAddress}</span>
+                                                                ${plainLink(mapsUrl(projectAddress), '#000000', projectAddress, 'font-weight: 600; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Arial, sans-serif;')}
                                                             </td>
                                                         </tr>
                                                         <tr>
                                                             <td style="margin: 0; padding: 0 0 8px 0;">
                                                                 <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="border-collapse: collapse;"><tr>
 <td valign="top" style="width: 120px; padding: 0; color: #666666; font-weight: 500; font-size: 14px; line-height: 1.4; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">Contact:</td>
-<td valign="top" style="padding: 0; color: #000000; font-weight: 600; font-size: 14px; line-height: 1.4; text-align: left; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">${managerName}${managerPhone ? `<br>${managerPhone}` : ''}${managerEmail ? `<br>${managerEmail}` : ''}</td>
+<td valign="top" style="padding: 0; color: #000000; font-weight: 600; font-size: 14px; line-height: 1.4; text-align: left; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">${managerName}${managerPhone ? `<br>${plainLink(telHref(managerPhone), '#000000', managerPhone, 'font-weight: 600; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Arial, sans-serif;')}` : ''}${managerEmail ? `<br>${plainLink(`mailto:${managerEmail}`, '#000000', managerEmail, 'font-weight: 600; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Arial, sans-serif;')}` : ''}</td>
 </tr></table>
                                                             </td>
                                                         </tr>
