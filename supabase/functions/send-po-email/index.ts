@@ -1,5 +1,7 @@
 const serve = (handler: (req: Request) => Response | Promise<Response>) => Deno.serve(handler);
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
+import { corsHeaders } from 'npm:@supabase/supabase-js@2.120.0/cors';
+import { z } from 'npm:zod@3';
 import { PDFDocument, rgb, StandardFonts, degrees } from 'npm:pdf-lib@1.17.1';
 import { resolveNotificationContacts } from "../_shared/notification-recipients.ts";
 
@@ -133,13 +135,8 @@ async function stampProposalPDF(
   return pdfDoc.save();
 }
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-};
-
 interface POEmailRequest {
+  renderOnly?: boolean;
   purchaseOrderId?: string;
   projectId?: string;
   companyId?: string;
@@ -203,7 +200,7 @@ const generateFileDownloadLinks = (files: any[]) => {
   return fileLinks;
 };
 
-const generatePOEmailHTML = (data: any, purchaseOrderId?: string, companyId?: string) => {
+export const generatePOEmailHTML = (data: any, purchaseOrderId?: string, companyId?: string) => {
   const projectAddress = data.projectAddress || 'Project Address Not Available';
   const companyName = data.companyName || 'Company Name Not Available';
   const proposals = data.proposals || [];
@@ -282,6 +279,13 @@ const generatePOEmailHTML = (data: any, purchaseOrderId?: string, companyId?: st
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <title>${poNumberDisplay} - ${projectAddress}</title>
+    <style>
+      @media print {
+        @page { size: letter; margin: 0.4in; }
+        body, table { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+        tr { break-inside: avoid; }
+      }
+    </style>
 </head>
 
 <body style="margin: 0; padding: 0; background-color: #f5f5f5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">
@@ -386,7 +390,7 @@ const generatePOEmailHTML = (data: any, purchaseOrderId?: string, companyId?: st
 </html>`;
 };
 
-const handler = async (req: Request): Promise<Response> => {
+export const handler = async (req: Request): Promise<Response> => {
   // Handle CORS preflight requests
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -394,7 +398,41 @@ const handler = async (req: Request): Promise<Response> => {
 
   try {
     console.log('📧 Processing PO email request...');
-    const requestData: POEmailRequest = await req.json();
+    let requestData: POEmailRequest = await req.json();
+    const renderOnly = requestData.renderOnly === true;
+    if (renderOnly) {
+      const parsed = z.object({ purchaseOrderId: z.string().uuid(), renderOnly: z.literal(true) }).safeParse(requestData);
+      if (!parsed.success) {
+        return new Response(JSON.stringify({ error: 'A valid purchase order ID is required' }), {
+          status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      const authorization = req.headers.get('Authorization');
+      if (!authorization?.startsWith('Bearer ')) {
+        return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+          status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      const caller = createClient(supabaseUrl, Deno.env.get('SUPABASE_ANON_KEY') || '', {
+        global: { headers: { Authorization: authorization } },
+      });
+      const { data: auth, error: authError } = await caller.auth.getUser(authorization.slice(7));
+      if (authError || !auth.user) {
+        return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+          status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      // Existing RLS decides which POs this caller can read before elevated resolvers run.
+      const { data: visiblePO, error: accessError } = await caller.from('project_purchase_orders')
+        .select('id, company_id, total_amount').eq('id', parsed.data.purchaseOrderId).maybeSingle();
+      if (accessError || !visiblePO) {
+        return new Response(JSON.stringify({ error: 'Purchase order not found or access denied' }), {
+          status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      requestData = { renderOnly: true, purchaseOrderId: visiblePO.id, companyId: visiblePO.company_id,
+        totalAmount: visiblePO.total_amount, projectAddress: '', companyName: '' };
+    }
     const { 
       purchaseOrderId, 
       projectId,
@@ -532,7 +570,12 @@ const handler = async (req: Request): Promise<Response> => {
     let fetchedCompanyName = companyName; // Default to request parameter
 
     // Handle test email case
-    if (testEmail) {
+    if (renderOnly && companyId) {
+      const { data: company, error } = await supabase.from('companies')
+        .select('company_name').eq('id', companyId).single();
+      if (error) throw new Error('Unable to load PO company');
+      fetchedCompanyName = company.company_name;
+    } else if (testEmail) {
       notificationRecipients = [{
         first_name: 'Test',
         last_name: 'User',
@@ -621,7 +664,7 @@ const handler = async (req: Request): Promise<Response> => {
       ) || [];
     }
 
-    if (notificationRecipients.length === 0) {
+    if (!renderOnly && notificationRecipients.length === 0) {
       return new Response(
         JSON.stringify({ 
           error: "No recipients found with valid email addresses or PO notifications enabled",
@@ -698,10 +741,20 @@ const handler = async (req: Request): Promise<Response> => {
               url: `https://nlmnwlvmmkngrgatnzkj.supabase.co/storage/v1/object/public/project-files/proposals/${encodeURIComponent(fileName)}`
             }));
             
+            // Printing never creates or overwrites approved attachments. Reuse an
+            // existing stamped PDF where available, otherwise use the original.
+            if (renderOnly) {
+              for (const file of proposalFiles) {
+                if (!file.name.toLowerCase().endsWith('.pdf')) continue;
+                const approvedPath = `proposals/approved/${file.name}`;
+                const { data } = await supabase.storage.from('project-files').download(approvedPath);
+                if (data) file.url = `${supabaseUrl}/storage/v1/object/public/project-files/${encodeURIComponent(approvedPath)}`;
+              }
+            }
             console.log('📋 Proposal files prepared:', proposalFiles);
 
             // Stamp proposal PDFs with APPROVED stamp (skip for cancellations)
-            if (!isCancellationCheck && projectManager?.name && proposalFiles.length > 0) {
+            if (!renderOnly && !isCancellationCheck && projectManager?.name && proposalFiles.length > 0) {
               const approvalDate = new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
               console.log('🔖 Stamping proposal PDFs with APPROVED stamp...');
               
@@ -826,6 +879,12 @@ const handler = async (req: Request): Promise<Response> => {
       lineItems: emailLineItems,
     }, purchaseOrderId, companyId);
 
+    if (renderOnly) {
+      return new Response(JSON.stringify({ html: emailHTML }), {
+        status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
     // Send emails to all recipients
     const emailPromises = notificationRecipients.map(async (rep: any) => {
       console.log(`📤 Sending PO email to: ${rep.email}`);
@@ -905,4 +964,4 @@ const handler = async (req: Request): Promise<Response> => {
   }
 };
 
-serve(handler);
+if (import.meta.main) serve(handler);

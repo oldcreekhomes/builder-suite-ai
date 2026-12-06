@@ -33,3 +33,5 @@
 - Lot division uses shared `LotSplitButton` (÷ splits evenly across all job lots in one click) and `LotPicker` (every bill-editor address, single or split, uses the same dotted label and lot checklist) with `lotSplit` cent math across bill forms and journal entries; only checked lots receive allocations and grouped reallocation replaces existing children without changing invoice totals.
 - LotPicker range selection uses `selectLotByClick` in `lotSplit` and resets its click anchor on opening or select-all; this keeps Shift-click behavior consistent across forms without affecting allocation math.
 - PO emails render all labeled details through `detailRow` in one two-column presentation table, with line-item grids spanning both columns; this prevents email-client whitespace and nested-table sizing from misaligning contact and file values.
+
+- PO Print PDF requests `send-po-email` with `renderOnly: true`; authenticate and authorize via caller RLS, then use the same email resolvers and HTML renderer without email or storage writes, so email changes automatically reach print.

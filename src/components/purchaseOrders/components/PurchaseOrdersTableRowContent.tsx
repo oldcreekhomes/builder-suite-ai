@@ -17,6 +17,8 @@ interface PurchaseOrdersTableRowContentProps {
   onSendClick: () => void;
   onTestEmailClick: () => void;
   onEditClick: () => void;
+  onPrintClick: () => void;
+  isPrinting: boolean;
   projectId: string;
 }
 
@@ -30,6 +32,8 @@ export function PurchaseOrdersTableRowContent({
   onSendClick,
   onTestEmailClick,
   onEditClick,
+  onPrintClick,
+  isPrinting,
   projectId
 }: PurchaseOrdersTableRowContentProps) {
   const [notesOpen, setNotesOpen] = useState(false);
@@ -203,6 +207,8 @@ export function PurchaseOrdersTableRowContent({
         onSendClick={onSendClick}
         onTestEmailClick={onTestEmailClick}
         onEditClick={onEditClick}
+        onPrintClick={onPrintClick}
+        isPrinting={isPrinting}
         onNotesClick={() => setNotesOpen(true)}
         isDeleting={isDeleting}
       />

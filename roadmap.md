@@ -1,6 +1,7 @@
 # Roadmap
 
 ## In progress
+- [x] Add PO Print PDF action using the email renderer without sending emails or changing send history; four tests and isolated browser printing passed; signed-in real PO verification unavailable with external auth.
 - [x] Match single-lot bill address labels and checklist to multi-lot rows in both bill editors; 19 tests passed and shared selector verified; actual signed-in bill save unavailable with external auth.
 - [x] Selective lot splits: range/checklist, cent-exact preview, reallocation and accurate subset labels across bills and journal entries; 15 tests passed and nested selector verified desktop/mobile; signed-in Nob Hill saving unavailable with external auth.
 - [x] Distinct credit card refund heading, selected toggle and total using themed emerald cues; accounting behavior unchanged.
