@@ -1,4 +1,4 @@
-import { LotSplitButton } from '@/components/bills/LotSplitButton';
+import { LotSplitButton, LotPicker } from '@/components/bills/LotSplitButton';
 import { lotSelectionLabel, type SplitLot } from '@/lib/lotSplit';
 import { jobCostLinesMissingLot, missingLotMessage } from '@/lib/billLotRequired';
 import { useState, useEffect, useRef, useMemo } from "react";
@@ -1447,11 +1447,7 @@ export function EditExtractedBillDialog({
                           {group.isGrouped ? (
                             <TooltipProvider>
                               <Tooltip>
-                                <TooltipTrigger asChild>
-                                  <span className="text-sm font-medium underline decoration-dotted cursor-help">
-                                    {lotSelectionLabel(group.children.map(child => child.lot_id || ''), lots)}
-                                  </span>
-                                </TooltipTrigger>
+                                <LotPicker lots={lots} total={group.amount} selectedLotIds={group.children.map(child => child.lot_id || '')} onSplit={(selected, amounts) => splitJobCostLineEvenly(group.children, selected, amounts)}><TooltipTrigger asChild><button type="button" className="text-sm font-medium underline decoration-dotted cursor-pointer">{lotSelectionLabel(group.children.map(child => child.lot_id || ''), lots)}</button></TooltipTrigger></LotPicker>
                                 <TooltipContent className="max-w-xs">
                                   <div className="space-y-2">
                                     {group.cost_code_display && (
