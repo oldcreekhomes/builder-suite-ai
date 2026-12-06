@@ -1113,6 +1113,7 @@ export function EditBillDialog({ open, onOpenChange, billId }: EditBillDialogPro
                             <TableCell>
                               <EditableNumberInput
                                 value={singleRow ? (parseFloat(singleRow.amount) || 0) : (Number(group.unitCost) || 0)}
+                                currency
                                 onCommit={(v) => {
                                   if (singleRow) {
                                     updateJobCostRow(singleRow.id, 'amount', v.toString());

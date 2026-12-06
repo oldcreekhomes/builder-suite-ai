@@ -9,6 +9,7 @@ interface EditableNumberInputProps {
   className?: string;
   placeholder?: string;
   step?: string;
+  currency?: boolean;
 }
 
 /**
@@ -23,6 +24,7 @@ export function EditableNumberInput({
   className,
   placeholder = "0.00",
   step = "0.01",
+  currency = false,
 }: EditableNumberInputProps) {
   const [buffer, setBuffer] = useState<string | null>(null);
   // Display formatted with thousands separators + 2 decimals when not focused.
@@ -39,7 +41,7 @@ export function EditableNumberInput({
       placeholder={placeholder}
       readOnly={readOnly}
       className={className}
-      value={buffer ?? formattedDisplay}
+      value={buffer ?? (currency ? `$${formattedDisplay}` : formattedDisplay)}
       onFocus={(e) => {
         if (readOnly) return;
         setBuffer(editingValue);
