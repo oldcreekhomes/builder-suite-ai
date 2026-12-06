@@ -223,6 +223,8 @@ const generatePOEmailHTML = (data: any, purchaseOrderId?: string, companyId?: st
   const isCancellation = data.isCancellation || false;
   const isUpdate = data.isUpdate || false;
   const lineItems = data.lineItems || [];
+  const singleDescription = lineItems.length === 1 ? String(lineItems[0]?.description || '').trim() : '';
+  const money = (n: any) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   
   // Email title changes based on status
   let emailTitle = 'Purchase Order';
@@ -315,8 +317,10 @@ const generatePOEmailHTML = (data: any, purchaseOrderId?: string, companyId?: st
                                                         </tr>
                                                         <tr>
                                                             <td style="margin: 0; padding: 0 0 8px 0;">
-                                                                <span style="color: #666666; font-weight: 500; display: inline-block; width: 120px; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; vertical-align: top;">Contact:</span>
-                                                                <span style="color: #000000; font-weight: 600; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; display: inline-block; vertical-align: top; line-height: 1.4;">${managerName}${managerPhone ? `<br>${managerPhone}` : ''}${managerEmail ? `<br>${managerEmail}` : ''}</span>
+                                                                <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="border-collapse: collapse;"><tr>
+<td valign="top" style="width: 120px; padding: 0; color: #666666; font-weight: 500; font-size: 14px; line-height: 1.4; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">Contact:</td>
+<td valign="top" style="padding: 0; color: #000000; font-weight: 600; font-size: 14px; line-height: 1.4; text-align: left; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">${managerName}${managerPhone ? `<br>${managerPhone}` : ''}${managerEmail ? `<br>${managerEmail}` : ''}</td>
+</tr></table>
                                                             </td>
                                                         </tr>
                                                         <tr>
@@ -341,13 +345,13 @@ const generatePOEmailHTML = (data: any, purchaseOrderId?: string, companyId?: st
                                                                          <td style="padding: 6px 10px; font-size: 13px; color: #000000; border-bottom: 1px solid #f0f0f0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">${line.costCode ? line.costCode.code : '—'}</td>
                                                                          <td style="padding: 6px 10px; font-size: 13px; color: #000000; border-bottom: 1px solid #f0f0f0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">${line.description || '—'}</td>
                                                                          <td style="padding: 6px 10px; font-size: 13px; color: #000000; border-bottom: 1px solid #f0f0f0; text-align: right; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">${line.quantity}</td>
-                                                                         <td style="padding: 6px 10px; font-size: 13px; color: #000000; border-bottom: 1px solid #f0f0f0; text-align: right; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">$${Number(line.unitCost).toLocaleString()}</td>
-                                                                         <td style="padding: 6px 10px; font-size: 13px; color: #000000; border-bottom: 1px solid #f0f0f0; text-align: right; font-weight: 600; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">$${Number(line.amount).toLocaleString()}</td>
+                                                                         <td style="padding: 6px 10px; font-size: 13px; color: #000000; border-bottom: 1px solid #f0f0f0; text-align: right; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">$${money(line.unitCost)}</td>
+                                                                         <td style="padding: 6px 10px; font-size: 13px; color: #000000; border-bottom: 1px solid #f0f0f0; text-align: right; font-weight: 600; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">$${money(line.amount)}</td>
                                                                      </tr>
                                                                      `).join('')}
                                                                      <tr style="background-color: #f9f9f9;">
                                                                          <td colspan="4" style="padding: 8px 10px; font-size: 13px; font-weight: 600; color: #000000; text-align: right; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">Total:</td>
-                                                                         <td style="padding: 8px 10px; font-size: 13px; font-weight: 700; color: #000000; text-align: right; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">$${Number(totalAmount).toLocaleString()}</td>
+                                                                         <td style="padding: 8px 10px; font-size: 13px; font-weight: 700; color: #000000; text-align: right; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">$${money(totalAmount)}</td>
                                                                      </tr>
                                                                  </table>
                                                              </td>
@@ -359,11 +363,19 @@ const generatePOEmailHTML = (data: any, purchaseOrderId?: string, companyId?: st
                                                                   <span style="color: #000000; font-weight: 600; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">${costCodeName}</span>
                                                               </td>
                                                           </tr>
+                                                          ${singleDescription ? `
+                                                          <tr>
+                                                              <td style="margin: 0; padding: 0 0 8px 0;">
+                                                                  <span style="color: #666666; font-weight: 500; display: inline-block; width: 120px; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">Description:</span>
+                                                                  <span style="color: #000000; font-weight: 600; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">${singleDescription}</span>
+                                                              </td>
+                                                          </tr>
+                                                          ` : ''}
                                                           ${totalAmount ? `
                                                           <tr>
                                                               <td style="margin: 0; padding: 0 0 8px 0;">
                                                                   <span style="color: #666666; font-weight: 500; display: inline-block; width: 120px; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">Amount:</span>
-                                                                  <span style="color: #000000; font-weight: 600; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">$${Number(totalAmount).toLocaleString()}</span>
+                                                                  <span style="color: #000000; font-weight: 600; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">$${money(totalAmount)}</span>
                                                               </td>
                                                           </tr>
                                                           ` : ''}
