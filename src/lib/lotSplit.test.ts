@@ -1,7 +1,24 @@
 // @ts-ignore bun test runner
 import { expect, test } from 'bun:test';
-import { parseLotSelection, splitLotAmounts, lotSelectionLabel } from './lotSplit';
+import { parseLotSelection, splitLotAmounts, lotSelectionLabel, selectLotByClick } from './lotSplit';
 const lots = Array.from({ length: 19 }, (_, i) => ({ id: `lot-${i + 1}`, lot_number: i + 1 }));
+test('click 13 then Shift-click 19 selects exactly lots 13 through 19', () => {
+  const first = selectLotByClick(lots, [], 'lot-13', null, false);
+  expect(selectLotByClick(lots, first, 'lot-19', 'lot-13', true)).toEqual(lots.slice(12).map(l => l.id));
+});
+test('plain clicks on 13 and 19 select only those two lots and toggle independently', () => {
+  const first = selectLotByClick(lots, [], 'lot-13', null, false);
+  const second = selectLotByClick(lots, first, 'lot-19', 'lot-13', false);
+  expect(second).toEqual(['lot-13', 'lot-19']);
+  expect(selectLotByClick(lots, second, 'lot-13', 'lot-19', false)).toEqual(['lot-19']);
+});
+test('reverse Shift-click preserves unrelated lots and works across columns', () => {
+  expect(selectLotByClick(lots, ['lot-2', 'lot-19'], 'lot-13', 'lot-19', true)).toEqual(['lot-2', ...lots.slice(12).map(l => l.id)]);
+  expect(selectLotByClick(lots, ['lot-9'], 'lot-13', 'lot-9', true)).toEqual(lots.slice(8, 13).map(l => l.id));
+});
+test('Shift-click without an anchor selects just the clicked lot', () => {
+  expect(selectLotByClick(lots, [], 'lot-13', null, true)).toEqual(['lot-13']);
+});
 test('Nob Hill range 13-19 selects exactly seven lots and never allocates to lots 1-12', () => {
   expect(parseLotSelection('13-19', lots)).toEqual({ ids: ['lot-13', 'lot-14', 'lot-15', 'lot-16', 'lot-17', 'lot-18', 'lot-19'] });
 });

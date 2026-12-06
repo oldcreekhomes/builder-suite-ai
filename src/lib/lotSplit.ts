@@ -1,5 +1,18 @@
 export interface SplitLot { id: string; lot_number: number; lot_name?: string | null }
 
+// Shift-click selects an inclusive range in displayed order without dropping other selections.
+export function selectLotByClick(lots: SplitLot[], selectedIds: string[], clickedId: string, anchorId: string | null, shiftKey: boolean): string[] {
+  const index = lots.findIndex(l => l.id === clickedId);
+  if (index < 0) return selectedIds;
+  const anchor = lots.findIndex(l => l.id === anchorId);
+  if (shiftKey && anchor >= 0) {
+    const range = lots.slice(Math.min(anchor, index), Math.max(anchor, index) + 1);
+    const selected = new Set([...selectedIds, ...range.map(l => l.id)]);
+    return lots.filter(l => selected.has(l.id)).map(l => l.id);
+  }
+  return selectedIds.includes(clickedId) ? selectedIds.filter(id => id !== clickedId) : [...selectedIds, clickedId];
+}
+
 // Ranges are matched against actual project lot numbers, never array positions.
 export function parseLotSelection(text: string, lots: SplitLot[]): { ids: string[]; error?: string } {
   if (!text.trim()) return { ids: [] };

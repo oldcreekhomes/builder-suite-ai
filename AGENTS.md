@@ -31,3 +31,4 @@
 - Entering due memorized transactions from Recurring posts each selected item as its own check or card charge (via `createCheck`/`createCreditCard`, lines from `src/lib/recurringEntry.ts`) dated on its due date, then advances its Next Date; items are never merged, so each reconciles 1:1.
 
 - Lot division uses shared `LotSplitButton` (÷ splits evenly across all job lots in one click) and `LotPicker` (clicking a split line's address opens a lot checklist) with `lotSplit` cent math across bill forms and journal entries; only checked lots receive allocations and grouped reallocation replaces existing children without changing invoice totals.
+- LotPicker range selection uses `selectLotByClick` in `lotSplit` and resets its click anchor on opening or select-all; this keeps Shift-click behavior consistent across forms without affecting allocation math.
