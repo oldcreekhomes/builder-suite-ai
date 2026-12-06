@@ -20,6 +20,28 @@ export function attachmentStorageLocation(file: POPrintAttachment | string, proj
   return { bucket: 'project-files', path: `purchase-orders/${projectId}/${id}` };
 }
 
+/** Only reuse a public URL after validating that it belongs to our storage. */
+export function publicAttachmentURL(file: POPrintAttachment | string, projectId: string, storageOrigin: string): string | undefined {
+  attachmentStorageLocation(file, projectId, storageOrigin);
+  if (typeof file === 'string' || !file.url) return undefined;
+  const url = new URL(file.url);
+  return url.pathname.startsWith('/storage/v1/object/public/') ? url.href : undefined;
+}
+
+export async function downloadPublicAttachment(url: string, request: typeof fetch = fetch, timeoutMs = 20000): Promise<Blob> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    // Public email links need no session refresh or authenticated storage round-trip.
+    const response = await request(url, { signal: controller.signal, credentials: 'omit' });
+    if (!response.ok) throw new Error(`File download failed (${response.status}).`);
+    return await response.blob();
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error('File download timed out. Please try printing again.');
+    throw error;
+  } finally { clearTimeout(timer); }
+}
+
 /** Prepare up to three files concurrently, then append in original order. */
 export async function appendAllAttachmentPages<T>(
   files: T[],

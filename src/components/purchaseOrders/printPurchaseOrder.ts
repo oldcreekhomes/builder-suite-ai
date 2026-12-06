@@ -1,18 +1,26 @@
 import { supabase } from '@/integrations/supabase/client';
-import { appendAllAttachmentPages, attachmentStorageLocation, type POPrintAttachment } from './poPrintAttachments';
+import { appendAllAttachmentPages, attachmentStorageLocation, downloadPublicAttachment, publicAttachmentURL, type POPrintAttachment } from './poPrintAttachments';
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MlProcessingMessage } from '@/components/ui/ml-processing-message';
 
-async function renderAttachment(file: POPrintAttachment | string, projectId: string, makeURL: (blob: Blob) => string): Promise<string[]> {
+async function renderAttachment(file: POPrintAttachment | string, projectId: string, makeURL: (blob: Blob) => string, onProgress: (detail: string) => void): Promise<string[]> {
   const name = typeof file === 'string' ? file : file.name || file.id || 'Attached file';
   try {
     const origin = new URL(supabase.storage.from('project-files').getPublicUrl('').data.publicUrl).origin;
     const { bucket, path } = attachmentStorageLocation(file, projectId, origin);
+    const publicURL = publicAttachmentURL(file, projectId, origin);
+    onProgress(`Downloading ${name}…`);
     // Load the renderer while the PDF is downloading, rather than afterwards.
     const renderer = /\.pdf$/i.test(path) ? import('@/lib/pdfConfig') : undefined;
-    const { data: blob, error } = await supabase.storage.from(bucket).download(path);
-    if (error || !blob) throw error || new Error('File could not be downloaded.');
+    let blob: Blob;
+    if (publicURL) {
+      blob = await downloadPublicAttachment(publicURL);
+    } else {
+      const { data, error } = await supabase.storage.from(bucket).download(path);
+      if (error || !data) throw error || new Error('File could not be downloaded.');
+      blob = data;
+    }
     if (blob.type.includes('pdf') || /\.pdf$/i.test(path)) {
       const { pdfjs, ensurePdfWorker } = await (renderer || import('@/lib/pdfConfig'));
       ensurePdfWorker();
@@ -21,6 +29,7 @@ async function renderAttachment(file: POPrintAttachment | string, projectId: str
       const images: string[] = [];
       try {
         for (let n = 1; n <= pdf.numPages; n++) {
+          onProgress(`Building ${name}: page ${n} of ${pdf.numPages}…`);
           const page = await pdf.getPage(n);
           const base = page.getViewport({ scale: 1 });
           const viewport = page.getViewport({ scale: Math.min(2, 4096 / Math.max(base.width, base.height)) });
@@ -45,7 +54,8 @@ async function renderAttachment(file: POPrintAttachment | string, projectId: str
     }
     throw new Error('This file type cannot be printed; upload a PDF or image version.');
   } catch (error) {
-    throw new Error(`${name}: ${error instanceof Error ? error.message : 'Unable to load attachment.'}`);
+    const detail = error instanceof Error ? error.message : typeof error === 'object' && error !== null && 'message' in error ? String(error.message) : 'Unable to load attachment.';
+    throw new Error(`${name}: ${detail}`);
   }
 }
 
@@ -84,8 +94,15 @@ export async function printPurchaseOrder(purchaseOrderId: string, onProgress?: (
   try {
     const { data, error } = await supabase.functions.invoke('send-po-email', {
       body: { purchaseOrderId, renderOnly: true },
+      timeout: 20000,
     });
-    if (error) throw error;
+    if (error) {
+      if ('context' in error && error.context instanceof Response) {
+        const response = await error.context.json().catch(() => null);
+        throw new Error(response?.error || `Unable to prepare purchase order (${error.context.status}).`);
+      }
+      throw new Error(`Unable to prepare purchase order: ${error.message}`);
+    }
     if (typeof data?.html !== 'string') throw new Error(data?.error || 'Unable to load purchase order.');
     if (printWindow.closed) return;
     const files: (POPrintAttachment | string)[] = Array.isArray(data.files) ? data.files : [];
@@ -94,7 +111,7 @@ export async function printPurchaseOrder(purchaseOrderId: string, onProgress?: (
     if (files.length) progress(`Preparing ${files.length} attached file${files.length === 1 ? '' : 's'}…`);
     await appendAllAttachmentPages(files, async file => {
       if (printWindow.closed) throw new Error('Print window was closed.');
-      const pages = await renderAttachment(file, data.projectId || '', makeURL);
+      const pages = await renderAttachment(file, data.projectId || '', makeURL, progress);
       progress(`Prepared ${++completed} of ${files.length} attached files`);
       return pages;
     }, page => attachmentPages.push(page));
@@ -130,6 +147,7 @@ export async function printPurchaseOrder(purchaseOrderId: string, onProgress?: (
       printWindow.document.body.appendChild(section);
     }
     printWindow.document.title = 'Purchase Order';
+    onProgress?.('Opening print preview…');
     await printWindow.document.fonts.ready;
     await Promise.all(Array.from(printWindow.document.images).map(image => image.decode()));
     if (printWindow.closed) return;

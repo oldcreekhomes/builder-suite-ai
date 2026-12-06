@@ -44,6 +44,7 @@ export function PurchaseOrdersTableRow({
     try {
       await printPurchaseOrder(item.id, setPrintProgress);
     } catch (error) {
+      console.error('PO Print PDF failed', { purchaseOrderId: item.id, error });
       toast({ title: 'Unable to print purchase order',
         description: error instanceof Error ? error.message : 'Please try again.',
         variant: 'destructive' });
