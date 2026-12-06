@@ -37,9 +37,14 @@ export function LotPicker({ lots, total, selectedLotIds = [], disabled, onSplit,
       setOpen(value);
     }}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent align="start" collisionPadding={16} className="w-64 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto space-y-3" onClick={e => e.stopPropagation()}>
-        <div className="max-h-80 overflow-y-auto divide-y">
-          {lots.map(lot => <label key={lot.id} className="flex min-h-9 items-center gap-2 py-1 text-sm cursor-pointer">
+      <PopoverContent align="start" collisionPadding={16} className="w-72 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto space-y-3" onClick={e => e.stopPropagation()}>
+        <label className="flex min-h-9 items-center gap-2 border-b pb-2 text-sm font-medium cursor-pointer">
+          <Checkbox checked={lots.length > 0 && ids.length === lots.length ? true : ids.length > 0 ? 'indeterminate' : false} aria-label="Select all lots"
+            onCheckedChange={checked => setIds(checked === true ? lots.map(l => l.id) : [])} />
+          <span>Select all lots ({lots.length})</span>
+        </label>
+        <div className="grid grid-cols-2 gap-x-4">
+          {lots.map(lot => <label key={lot.id} className="flex min-h-8 items-center gap-2 text-sm cursor-pointer">
             <Checkbox checked={ids.includes(lot.id)} aria-label={lot.lot_name || `Lot ${lot.lot_number}`} onCheckedChange={checked => {
               setIds(prev => checked ? [...prev, lot.id] : prev.filter(id => id !== lot.id));
             }} />

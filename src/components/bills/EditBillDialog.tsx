@@ -1132,7 +1132,7 @@ export function EditBillDialog({ open, onOpenChange, billId }: EditBillDialogPro
                               <TableCell>
                                 {group.isGrouped ? (
                                   <Tooltip>
-                                    <LotPicker lots={lots} total={Number(group.amount) || 0} selectedLotIds={group.children.map(child => child.lotId || '')} disabled={isApprovedBill} onSplit={(selected, amounts) => splitJobCostRowEvenly(group.children, selected, amounts)}><TooltipTrigger asChild><button type="button" className="text-sm font-medium underline decoration-dotted cursor-pointer">{lotSelectionLabel(group.children.map(child => child.lotId || ''), lots)}</button></TooltipTrigger></LotPicker>
+                                    <LotPicker lots={lots} total={Number(group.amount) || 0} selectedLotIds={group.children.map(child => child.lotId || '')} onSplit={(selected, amounts) => splitJobCostRowEvenly(group.children, selected, amounts)}><TooltipTrigger asChild><button type="button" className="text-sm font-medium underline decoration-dotted cursor-pointer">{lotSelectionLabel(group.children.map(child => child.lotId || ''), lots)}</button></TooltipTrigger></LotPicker>
                                     <TooltipContent className="max-w-xs">
                                       <div className="space-y-2">
                                         {group.account && (
