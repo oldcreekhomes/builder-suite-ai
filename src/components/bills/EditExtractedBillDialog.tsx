@@ -1444,10 +1444,15 @@ export function EditExtractedBillDialog({
                       </TableCell>
                       {showAddressColumn && (
                         <TableCell>
-                          {group.isGrouped ? (
                             <TooltipProvider>
                               <Tooltip>
-                                <LotPicker lots={lots} total={group.amount} selectedLotIds={group.children.map(child => child.lot_id || '')} onSplit={(selected, amounts) => splitJobCostLineEvenly(group.children, selected, amounts)}><TooltipTrigger asChild><button type="button" className="text-sm font-medium underline decoration-dotted cursor-pointer">{lotSelectionLabel(group.children.map(child => child.lot_id || ''), lots)}</button></TooltipTrigger></LotPicker>
+                                <LotPicker lots={lots} total={group.amount} selectedLotIds={group.children.map(child => child.lot_id || '')} onSplit={(selected, amounts) => {
+                                      if (singleLine && selected.length === 1) {
+                                        updateJobCostLine(singleLine.id, 'lot_id', selected[0].id);
+                                      } else {
+                                        splitJobCostLineEvenly(group.children, selected, amounts);
+                                      }
+                                    }}><TooltipTrigger asChild><Button type="button" variant="link" className="p-0 text-foreground underline decoration-dotted">{lotSelectionLabel(group.children.map(child => child.lot_id || ''), lots)}</Button></TooltipTrigger></LotPicker>
                                 <TooltipContent className="max-w-xs">
                                   <div className="space-y-2">
                                     {group.cost_code_display && (
@@ -1469,23 +1474,6 @@ export function EditExtractedBillDialog({
                                 </TooltipContent>
                               </Tooltip>
                             </TooltipProvider>
-                          ) : (
-                            <Select
-                              value={singleLine?.lot_id || ''}
-                              onValueChange={(value) => singleLine && updateJobCostLine(singleLine.id, 'lot_id', value)}
-                            >
-                              <SelectTrigger className="h-8 w-full">
-                                <SelectValue placeholder="Select" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {lots.map((lot) => (
-                                  <SelectItem key={lot.id} value={lot.id}>
-                                    {lot.lot_name || `Lot ${lot.lot_number}`}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          )}
                         </TableCell>
                       )}
                       {showPOSelection && (

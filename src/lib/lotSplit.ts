@@ -42,6 +42,8 @@ export function splitLotAmounts(total: number, count: number): number[] {
 export function lotSelectionLabel(ids: string[], lots: SplitLot[]): string {
   const selectedIds = new Set(ids.filter(Boolean));
   const selected = lots.filter(l => selectedIds.has(l.id)).sort((a, b) => a.lot_number - b.lot_number);
+  if (selectedIds.size === 0) return 'Select lot';
+  if (selected.length === 1 && selectedIds.size === 1) return selected[0].lot_name || `Lot ${selected[0].lot_number}`;
   if (selected.length === lots.length && selected.length === selectedIds.size && lots.length > 0) return `All ${lots.length} lots`;
   if (selected.length === selectedIds.size && selected.length > 1 && selected.every((l, i) => i === 0 || l.lot_number === selected[i - 1].lot_number + 1)) {
     return `Lots ${selected[0].lot_number}–${selected[selected.length - 1].lot_number}`;

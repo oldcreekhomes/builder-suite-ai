@@ -1130,9 +1130,14 @@ export function EditBillDialog({ open, onOpenChange, billId }: EditBillDialogPro
                             </TableCell>
                             {showAddressColumn && (
                               <TableCell>
-                                {group.isGrouped ? (
                                   <Tooltip>
-                                    <LotPicker lots={lots} total={Number(group.amount) || 0} selectedLotIds={group.children.map(child => child.lotId || '')} onSplit={(selected, amounts) => splitJobCostRowEvenly(group.children, selected, amounts)}><TooltipTrigger asChild><button type="button" className="text-sm font-medium underline decoration-dotted cursor-pointer">{lotSelectionLabel(group.children.map(child => child.lotId || ''), lots)}</button></TooltipTrigger></LotPicker>
+                                    <LotPicker lots={lots} total={Number(group.amount) || 0} selectedLotIds={group.children.map(child => child.lotId || '')} onSplit={(selected, amounts) => {
+                                      if (singleRow && selected.length === 1) {
+                                        updateJobCostRow(singleRow.id, 'lotId', selected[0].id);
+                                      } else {
+                                        splitJobCostRowEvenly(group.children, selected, amounts);
+                                      }
+                                    }}><TooltipTrigger asChild><Button type="button" variant="link" className="p-0 text-foreground underline decoration-dotted">{lotSelectionLabel(group.children.map(child => child.lotId || ''), lots)}</Button></TooltipTrigger></LotPicker>
                                     <TooltipContent className="max-w-xs">
                                       <div className="space-y-2">
                                         {group.account && (
@@ -1160,24 +1165,6 @@ export function EditBillDialog({ open, onOpenChange, billId }: EditBillDialogPro
                                       </div>
                                     </TooltipContent>
                                   </Tooltip>
-                                ) : (
-                                  <Select
-                                    value={singleRow?.lotId || ''}
-                                    onValueChange={(value) => singleRow && updateJobCostRow(singleRow.id, 'lotId', value)}
-                                    disabled={isApprovedBill}
-                                  >
-                                    <SelectTrigger className="h-10 w-full">
-                                      <SelectValue placeholder="Select" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      {lots.map((lot) => (
-                                        <SelectItem key={lot.id} value={lot.id}>
-                                          {lot.lot_name || `Lot ${lot.lot_number}`}
-                                        </SelectItem>
-                                      ))}
-                                    </SelectContent>
-                                  </Select>
-                                )}
                               </TableCell>
                             )}
                             <TableCell>
