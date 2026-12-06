@@ -721,7 +721,7 @@ export function EditBillDialog({ open, onOpenChange, billId }: EditBillDialogPro
   if (isLoading) {
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-7xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Edit Bill</DialogTitle>
             <DialogDescription>Loading bill data...</DialogDescription>
@@ -828,7 +828,7 @@ export function EditBillDialog({ open, onOpenChange, billId }: EditBillDialogPro
   return (
     <>
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="w-[calc(100vw-2rem)] max-w-7xl max-h-[90vh] overflow-y-auto">
         <TooltipProvider delayDuration={200}>
         <DialogHeader>
           <DialogTitle>Edit Bill</DialogTitle>
@@ -1024,7 +1024,7 @@ export function EditBillDialog({ open, onOpenChange, billId }: EditBillDialogPro
                         <TableHead className="w-[210px]">Cost Code</TableHead>
                         <TableHead className="w-[240px]">Description</TableHead>
                         <TableHead className="w-[90px]">Quantity</TableHead>
-                        <TableHead className="w-[100px]">Unit Cost</TableHead>
+                        <TableHead className="w-[140px]">Unit Cost</TableHead>
                         <TableHead className="w-[100px]">Total</TableHead>
                         
                         {showAddressColumn && <TableHead className="w-[130px]">Address</TableHead>}
@@ -1243,7 +1243,7 @@ export function EditBillDialog({ open, onOpenChange, billId }: EditBillDialogPro
                         <TableHead className="w-[220px]">Account</TableHead>
                         <TableHead>Description</TableHead>
                         <TableHead className="w-[90px]">Quantity</TableHead>
-                        <TableHead className="w-[100px]">Unit Cost</TableHead>
+                        <TableHead className="w-[140px]">Unit Cost</TableHead>
                         <TableHead className="w-[100px]">Total</TableHead>
                         {!isApprovedBill && <TableHead className="w-[50px] text-center">Actions</TableHead>}
                       </TableRow>
