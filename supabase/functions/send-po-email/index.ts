@@ -233,6 +233,13 @@ const generatePOEmailHTML = (data: any, purchaseOrderId?: string, companyId?: st
   const plainLink = (href: string, color: string, label: string, extra = '') =>
     `<a href="${href}" style="color: ${color}; text-decoration: none; ${extra}">${label}</a>`;
   
+  // Every detail uses the same two table columns; inline whitespace and
+  // independently sized nested tables otherwise shift values in mail clients.
+  const detailRow = (label: string, value: string) => `<tr>
+    <td width="124" valign="top" style="width: 124px; min-width: 124px; padding: 0 0 8px 0; color: #666666; font-weight: 500; font-size: 14px; line-height: 1.4; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">${label}</td>
+    <td valign="top" style="padding: 0 0 8px 0; color: #000000; font-weight: 600; font-size: 14px; line-height: 1.4; text-align: left; overflow-wrap: anywhere; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">${value}</td>
+  </tr>`;
+
   // Email title changes based on status
   let emailTitle = 'Purchase Order';
   let awardMessage = 'You have been awarded this purchase order:';
@@ -310,35 +317,13 @@ const generatePOEmailHTML = (data: any, purchaseOrderId?: string, companyId?: st
                                             <tr>
                                                 <td style="padding: 20px; margin: 0;">
                                                     <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="width: 100%; border-collapse: collapse;">
-                                                        <tr>
-                                                            <td style="margin: 0; padding: 0 0 8px 0;">
-                                                                <span style="color: #666666; font-weight: 500; display: inline-block; width: 120px; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">PO Number:</span>
-                                                                <span style="color: #000000; font-weight: 600; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">${poNumberDisplay}</span>
-                                                            </td>
-                                                        </tr>
-                                                        <tr>
-                                                            <td style="margin: 0; padding: 0 0 8px 0;">
-                                                                <span style="color: #666666; font-weight: 500; display: inline-block; width: 120px; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">Project Address:</span>
-                                                                ${plainLink(mapsUrl(projectAddress), '#000000', projectAddress, 'font-weight: 600; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Arial, sans-serif;')}
-                                                            </td>
-                                                        </tr>
-                                                        <tr>
-                                                            <td style="margin: 0; padding: 0 0 8px 0;">
-                                                                <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="border-collapse: collapse;"><tr>
-<td valign="top" style="width: 120px; padding: 0; color: #666666; font-weight: 500; font-size: 14px; line-height: 1.4; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">Contact:</td>
-<td valign="top" style="padding: 0; color: #000000; font-weight: 600; font-size: 14px; line-height: 1.4; text-align: left; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">${managerName}${managerPhone ? `<br>${plainLink(telHref(managerPhone), '#000000', managerPhone, 'font-weight: 600; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Arial, sans-serif;')}` : ''}${managerEmail ? `<br>${plainLink(`mailto:${managerEmail}`, '#000000', managerEmail, 'font-weight: 600; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Arial, sans-serif;')}` : ''}</td>
-</tr></table>
-                                                            </td>
-                                                        </tr>
-                                                        <tr>
-                                                            <td style="margin: 0; padding: 0 0 8px 0;">
-                                                                <span style="color: #666666; font-weight: 500; display: inline-block; width: 120px; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">Company:</span>
-                                                                <span style="color: #000000; font-weight: 600; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">${companyName}</span>
-                                                            </td>
-                                                        </tr>
+                                                        ${detailRow('PO Number:', poNumberDisplay)}
+                                                        ${detailRow('Project Address:', plainLink(mapsUrl(projectAddress), '#000000', projectAddress))}
+                                                        ${detailRow('Contact:', `${managerName}${managerPhone ? `<br>${plainLink(telHref(managerPhone), '#000000', managerPhone)}` : ''}${managerEmail ? `<br>${plainLink(`mailto:${managerEmail}`, '#000000', managerEmail)}` : ''}`)}
+                                                        ${detailRow('Company:', companyName)}
                                                          ${lineItems.length > 1 ? `
                                                          <tr>
-                                                             <td style="margin: 0; padding: 8px 0;">
+                                                             <td colspan="2" style="margin: 0; padding: 8px 0;">
                                                                  <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="width: 100%; border-collapse: collapse; border: 1px solid #e5e5e5;">
                                                                      <tr style="background-color: #f5f5f5;">
                                                                          <td style="padding: 8px 10px; font-size: 12px; font-weight: 600; color: #666666; border-bottom: 1px solid #e5e5e5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">Cost Code</td>
@@ -364,69 +349,14 @@ const generatePOEmailHTML = (data: any, purchaseOrderId?: string, companyId?: st
                                                              </td>
                                                          </tr>
                                                          ` : `
-                                                         <tr>
-                                                              <td style="margin: 0; padding: 0 0 8px 0;">
-                                                                  <span style="color: #666666; font-weight: 500; display: inline-block; width: 120px; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">Cost Code:</span>
-                                                                  <span style="color: #000000; font-weight: 600; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">${costCodeName}</span>
-                                                              </td>
-                                                          </tr>
-                                                          ${singleDescription ? `
-                                                          <tr>
-                                                              <td style="margin: 0; padding: 0 0 8px 0;">
-                                                                  <span style="color: #666666; font-weight: 500; display: inline-block; width: 120px; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">Description:</span>
-                                                                  <span style="color: #000000; font-weight: 600; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">${singleDescription}</span>
-                                                              </td>
-                                                          </tr>
-                                                          ` : ''}
-                                                          ${totalAmount ? `
-                                                          <tr>
-                                                              <td style="margin: 0; padding: 0 0 8px 0;">
-                                                                  <span style="color: #666666; font-weight: 500; display: inline-block; width: 120px; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">Amount:</span>
-                                                                  <span style="color: #000000; font-weight: 600; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">$${money(totalAmount)}</span>
-                                                              </td>
-                                                          </tr>
-                                                          ` : ''}
+                                                         ${detailRow('Cost Code:', costCodeName)}
+                                                         ${singleDescription ? detailRow('Description:', singleDescription) : ''}
+                                                         ${totalAmount ? detailRow('Amount:', `$${money(totalAmount)}`) : ''}
                                                          `}
-                                                          ${contractFiles.length > 0 ? `
-                                                          <tr>
-                                                              <td style="margin: 0; padding: 0 0 8px 0;">
-                                                                  <span style="color: #666666; font-weight: 500; display: inline-block; width: 120px; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; vertical-align: top;">Contract:</span>
-                                                                  <span style="display: inline-block; vertical-align: top;">
-                                                                      ${contractFiles.map((file: any) => `
-                                                                           <a href="${file.url}" style="color: #000000; font-weight: 600; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; text-decoration: none; display: inline-block; margin-bottom: 4px;" target="_blank">
-                                                                               ${getSimpleFilename(file.name)}
-                                                                           </a>
-                                                                      `).join('')}
-                                                                  </span>
-                                                              </td>
-                                                          </tr>
-                                                          ` : ''}
-                                                          ${files.length > 0 ? `
-                                                          <tr>
-                                                              <td style="margin: 0; padding: 0 0 8px 0;">
-                                                                  <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="border-collapse: collapse;"><tr>
-<td valign="top" style="width: 120px; padding: 0; color: #666666; font-weight: 500; font-size: 14px; line-height: 1.4; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">Approved Files:</td>
-<td valign="top" style="padding: 0; color: #000000; font-weight: 600; font-size: 14px; line-height: 1.4; text-align: left; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">${fileLinks}</td>
-</tr></table>
-                                                              </td>
-                                                          </tr>
-                                                           ` : ''}
-                                                         ${customMessage ? `
-                                                         <tr>
-                                                             <td style="margin: 0; padding: 0 0 8px 0;">
-                                                                 <span style="color: #666666; font-weight: 500; display: inline-block; width: 120px; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; vertical-align: top;">Message:</span>
-                                                                 <span style="color: #000000; font-weight: 600; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; display: inline-block; vertical-align: top; line-height: 1.4;">${customMessage}</span>
-                                                             </td>
-                                                         </tr>
-                                                         ` : ''}
-                                                         ${proposals.length > 0 ? `
-                                                        <tr>
-                                                            <td style="margin: 0; padding: 0 0 8px 0;">
-                                                                <span style="color: #666666; font-weight: 500; display: inline-block; width: 120px; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; vertical-align: top;">Proposals:</span>
-                                                                <span style="color: #000000; font-weight: 600; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; display: inline-block; vertical-align: top;">${proposals.join('<br>')}</span>
-                                                            </td>
-                                                        </tr>
-                                                        ` : ''}
+                                                         ${contractFiles.length > 0 ? detailRow('Contract:', contractFiles.map((file: any) => `<div>${plainLink(file.url, '#000000', getSimpleFilename(file.name))}</div>`).join('')) : ''}
+                                                         ${files.length > 0 ? detailRow('Approved Files:', fileLinks) : ''}
+                                                         ${customMessage ? detailRow('Message:', customMessage) : ''}
+                                                         ${proposals.length > 0 ? detailRow('Proposals:', proposals.join('<br>')) : ''}
                                                     </table>
                                                 </td>
                                             </tr>
