@@ -72,7 +72,9 @@ for (const lineCount of [1, 2]) {
     try {
       const printed = await handler(request({ renderOnly: true, purchaseOrderId: poId }));
       assertEquals(printed.status, 200);
-      const { html } = await printed.json();
+      const { html, files, projectId: printedProjectId } = await printed.json();
+      assertEquals(files, po.files);
+      assertEquals(printedProjectId, projectId);
       assertEquals(writes, []);
       // Ordinary email mode runs the very same renderer. Only the email delivery is mocked.
       const emailed = await handler(request({ purchaseOrderId: poId, companyId, testEmail: 'fixture@example.test',

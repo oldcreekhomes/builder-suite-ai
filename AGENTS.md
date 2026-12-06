@@ -34,4 +34,4 @@
 - LotPicker range selection uses `selectLotByClick` in `lotSplit` and resets its click anchor on opening or select-all; this keeps Shift-click behavior consistent across forms without affecting allocation math.
 - PO emails render all labeled details through `detailRow` in one two-column presentation table, with line-item grids spanning both columns; this prevents email-client whitespace and nested-table sizing from misaligning contact and file values.
 
-- PO Print PDF requests `send-po-email` with `renderOnly: true`; authenticate and authorize via caller RLS, then use the same email resolvers and HTML renderer without email or storage writes, so email changes automatically reach print.
+- PO Print PDF requests `send-po-email` with `renderOnly: true`; authenticate and authorize via caller RLS, then use the same email resolvers and HTML renderer without email or storage writes, so email changes automatically reach print. The response includes resolved files; print appends every PDF page and image in file order through `poPrintAttachments`, and aborts on unreadable files rather than silently omitting attachments.

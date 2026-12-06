@@ -880,7 +880,7 @@ export const handler = async (req: Request): Promise<Response> => {
     }, purchaseOrderId, companyId);
 
     if (renderOnly) {
-      return new Response(JSON.stringify({ html: emailHTML }), {
+      return new Response(JSON.stringify({ html: emailHTML, files: finalFiles, projectId: projectDetails?.id || requestData.projectId }), {
         status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
