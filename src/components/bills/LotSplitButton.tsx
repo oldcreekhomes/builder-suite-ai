@@ -37,7 +37,7 @@ export function LotPicker({ lots, total, selectedLotIds = [], disabled, onSplit,
       setOpen(value);
     }}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent align="start" collisionPadding={16} className="w-72 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto space-y-3" onClick={e => e.stopPropagation()}>
+      <PopoverContent side="top" align="start" collisionPadding={16} className="w-72 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto space-y-3" onClick={e => e.stopPropagation()}>
         <label className="flex min-h-9 items-center gap-2 border-b pb-2 text-sm font-medium cursor-pointer">
           <Checkbox checked={lots.length > 0 && ids.length === lots.length ? true : ids.length > 0 ? 'indeterminate' : false} aria-label="Select all lots"
             onCheckedChange={checked => setIds(checked === true ? lots.map(l => l.id) : [])} />
