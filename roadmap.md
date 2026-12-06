@@ -1,6 +1,8 @@
 # Roadmap
 
 ## In progress
+- [x] Speed up PO Print PDF preparation and immediately show the shared animated “Building the file…” indicator; five attachment tests and five email/print tests passed, browser fixture printed all six pages in 2.47s with feedback at 0.33s; real signed-in PO timing unavailable with external auth.
+  - Rule: Print PDF must show immediate preparation feedback and include every file in order without unnecessary repeated downloads. Checked the PO row, row-content bridge, Actions menu, print popup, PDF/image preparation, shared processing indicator, and render-only/email function; print paths now comply and email content remains identical. No separate print background job or database function exists on this path; no saved or sent records changed.
 - [x] Append every connected PDF page and image after the PO in Print PDF, preserving the shared email layout and stopping on unreadable attachments; seven tests passed and browser produced exactly four pages (PO + two-page PDF + image); signed-in real PO verification unavailable with external auth.
 - [x] Add PO Print PDF action using the email renderer without sending emails or changing send history; four tests and isolated browser printing passed; signed-in real PO verification unavailable with external auth.
 - [x] Match single-lot bill address labels and checklist to multi-lot rows in both bill editors; 19 tests passed and shared selector verified; actual signed-in bill save unavailable with external auth.

@@ -744,12 +744,16 @@ export const handler = async (req: Request): Promise<Response> => {
             // Printing never creates or overwrites approved attachments. Reuse an
             // existing stamped PDF where available, otherwise use the original.
             if (renderOnly) {
-              for (const file of proposalFiles) {
-                if (!file.name.toLowerCase().endsWith('.pdf')) continue;
+              await Promise.all(proposalFiles.map(async file => {
+                if (!file.name.toLowerCase().endsWith('.pdf')) return;
                 const approvedPath = `proposals/approved/${file.name}`;
-                const { data } = await supabase.storage.from('project-files').download(approvedPath);
-                if (data) file.url = `${supabaseUrl}/storage/v1/object/public/project-files/${encodeURIComponent(approvedPath)}`;
-              }
+                const slash = approvedPath.lastIndexOf('/');
+                const name = approvedPath.slice(slash + 1);
+                // Check lightweight metadata; the browser downloads the actual
+                // PDF once. Previously every PDF was downloaded twice in series.
+                const { data } = await supabase.storage.from('project-files').list(approvedPath.slice(0, slash), { search: name, limit: 100 });
+                if (data?.some(item => item.name === name)) file.url = `${supabaseUrl}/storage/v1/object/public/project-files/${encodeURIComponent(approvedPath)}`;
+              }));
             }
             console.log('📋 Proposal files prepared:', proposalFiles);
 

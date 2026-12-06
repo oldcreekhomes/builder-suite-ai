@@ -20,15 +20,33 @@ export function attachmentStorageLocation(file: POPrintAttachment | string, proj
   return { bucket: 'project-files', path: `purchase-orders/${projectId}/${id}` };
 }
 
-/** Sequential iteration preserves file order and includes every page of each file. */
+/** Prepare up to three files concurrently, then append in original order. */
 export async function appendAllAttachmentPages<T>(
   files: T[],
   renderFile: (file: T) => Promise<string[]>,
   appendPage: (image: string) => void,
 ) {
-  for (const file of files) {
-    const pages = await renderFile(file);
-    if (pages.length === 0) throw new Error('An attachment has no printable pages.');
+  const rendered: string[][] = new Array(files.length);
+  let next = 0;
+  let failed = false;
+  const workers = Array.from({ length: Math.min(3, files.length) }, async () => {
+    while (!failed && next < files.length) {
+      const index = next++;
+      try {
+        const pages = await renderFile(files[index]);
+        if (pages.length === 0) throw new Error('An attachment has no printable pages.');
+        rendered[index] = pages;
+      } catch (error) {
+        failed = true;
+        throw error;
+      }
+    }
+  });
+  // Drain in-flight work before rejecting so callers can release every resource.
+  const results = await Promise.allSettled(workers);
+  const failure = results.find(result => result.status === 'rejected');
+  if (failure?.status === 'rejected') throw failure.reason;
+  for (const pages of rendered) {
     for (const page of pages) appendPage(page);
   }
 }

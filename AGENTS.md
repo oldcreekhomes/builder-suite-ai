@@ -35,3 +35,4 @@
 - PO emails render all labeled details through `detailRow` in one two-column presentation table, with line-item grids spanning both columns; this prevents email-client whitespace and nested-table sizing from misaligning contact and file values.
 
 - PO Print PDF requests `send-po-email` with `renderOnly: true`; authenticate and authorize via caller RLS, then use the same email resolvers and HTML renderer without email or storage writes, so email changes automatically reach print. The response includes resolved files; print appends every PDF page and image in file order through `poPrintAttachments`, and aborts on unreadable files rather than silently omitting attachments.
+- PO print prepares at most three attachments concurrently, preserves page order, and uses temporary blob URLs instead of synchronous PNG/base64 encoding; release URLs after printing or failure and show the shared processing indicator immediately to keep preparation fast and visible.

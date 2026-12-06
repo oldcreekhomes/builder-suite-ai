@@ -86,3 +86,38 @@ for (const lineCount of [1, 2]) {
     } finally { globalThis.fetch = original; }
   });
 }
+
+Deno.test('Print checks approved proposal metadata without downloading PDFs and retains original files when absent', async () => {
+  const original = globalThis.fetch;
+  const storageRequests: string[] = [];
+  const po = { id: poId, project_id: projectId, company_id: companyId, po_number: '2026-2401N-0105',
+    total_amount: 2052.8, cost_code_id: 'code-id', bid_package_id: 'bid-id', files: [] };
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input instanceof Request ? input.url : input));
+    if (url.pathname.startsWith('/storage/')) {
+      storageRequests.push(url.pathname);
+      assertEquals(url.pathname, '/storage/v1/object/list/project-files');
+      const body = JSON.parse(String(init?.body));
+      return Response.json(body.search === 'approved.pdf' ? [{ name: 'approved.pdf' }] : []);
+    }
+    if (url.pathname === '/auth/v1/user') return Response.json({ id: 'fixture-user' });
+    const table = url.pathname.split('/').pop();
+    let rows: object[] = [];
+    if (table === 'project_purchase_orders') rows = [po];
+    if (table === 'projects') rows = [{ id: projectId, address: '2401 N Potomac Street' }];
+    if (table === 'companies') rows = [{ company_name: 'Fabuwood' }];
+    if (table === 'cost_codes') rows = [{ id: 'code-id', code: '4390', name: 'Exterior Doors' }];
+    if (table === 'project_bids') rows = [{ proposals: ['approved.pdf', 'original.pdf'] }];
+    const headers = new Headers(init?.headers || (input instanceof Request ? input.headers : undefined));
+    return Response.json(headers.get('Accept')?.includes('vnd.pgrst.object') ? rows[0] || null : rows);
+  };
+  try {
+    const printed = await handler(request({ renderOnly: true, purchaseOrderId: poId }));
+    assertEquals(printed.status, 200);
+    const { files } = await printed.json();
+    assertEquals(files.map((file: { name: string }) => file.name), ['approved.pdf', 'original.pdf']);
+    assert(files[0].url.endsWith('proposals%2Fapproved%2Fapproved.pdf'));
+    assert(files[1].url.endsWith('proposals/original.pdf'));
+    assertEquals(storageRequests.length, 2);
+  } finally { globalThis.fetch = original; }
+});
