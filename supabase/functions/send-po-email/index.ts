@@ -192,7 +192,7 @@ const generateFileDownloadLinks = (files: any[]) => {
     
     console.log('🔗 Generating PO file link:', { originalFile: file, displayName, downloadUrl });
     
-    return `<div style="line-height: 20px; margin: 2px 0; display: flex; align-items: center;">
+    return `<div style="line-height: 1.4; margin: 0;">
       <a href="${downloadUrl}" style="color: #000000; text-decoration: none; display: inline-block;" target="_blank">
         ${displayName}
       </a>
@@ -200,7 +200,7 @@ const generateFileDownloadLinks = (files: any[]) => {
   }).join('');
   
   // Return vertical list container
-  return `<div style="display: inline-block; vertical-align: top;">${fileLinks}</div>`;
+  return fileLinks;
 };
 
 const generatePOEmailHTML = (data: any, purchaseOrderId?: string, companyId?: string) => {
@@ -397,8 +397,10 @@ const generatePOEmailHTML = (data: any, purchaseOrderId?: string, companyId?: st
                                                           ${files.length > 0 ? `
                                                           <tr>
                                                               <td style="margin: 0; padding: 0 0 8px 0;">
-                                                                  <span style="color: #666666; font-weight: 500; display: inline-block; width: 120px; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; vertical-align: top;">Approved Files:</span>
-                                                                  <span style="color: #000000; font-weight: 600; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; display: inline-block; vertical-align: top;">${fileLinks}</span>
+                                                                  <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="border-collapse: collapse;"><tr>
+<td valign="top" style="width: 120px; padding: 0; color: #666666; font-weight: 500; font-size: 14px; line-height: 1.4; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">Approved Files:</td>
+<td valign="top" style="padding: 0; color: #000000; font-weight: 600; font-size: 14px; line-height: 1.4; text-align: left; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">${fileLinks}</td>
+</tr></table>
                                                               </td>
                                                           </tr>
                                                            ` : ''}
