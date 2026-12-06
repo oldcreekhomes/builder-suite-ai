@@ -43,13 +43,17 @@ export function LotPicker({ lots, total, selectedLotIds = [], disabled, onSplit,
             onCheckedChange={checked => setIds(checked === true ? lots.map(l => l.id) : [])} />
           <span>Select all lots ({lots.length})</span>
         </label>
-        <div className="grid grid-cols-2 gap-x-4">
-          {lots.map(lot => <label key={lot.id} className="flex min-h-8 items-center gap-2 text-sm cursor-pointer">
-            <Checkbox checked={ids.includes(lot.id)} aria-label={lot.lot_name || `Lot ${lot.lot_number}`} onCheckedChange={checked => {
-              setIds(prev => checked ? [...prev, lot.id] : prev.filter(id => id !== lot.id));
-            }} />
-            <span className="truncate">{lot.lot_name || `Lot ${lot.lot_number}`}</span>
-          </label>)}
+        <div className="flex gap-x-4">
+          {[lots.slice(0, Math.ceil(lots.length / 2)), lots.slice(Math.ceil(lots.length / 2))].filter(c => c.length > 0).map((column, i) => (
+            <div key={i} className="flex min-w-0 flex-1 flex-col">
+              {column.map(lot => <label key={lot.id} className="flex min-h-8 items-center gap-2 text-sm cursor-pointer">
+                <Checkbox checked={ids.includes(lot.id)} aria-label={lot.lot_name || `Lot ${lot.lot_number}`} onCheckedChange={checked => {
+                  setIds(prev => checked ? [...prev, lot.id] : prev.filter(id => id !== lot.id));
+                }} />
+                <span className="truncate">{lot.lot_name || `Lot ${lot.lot_number}`}</span>
+              </label>)}
+            </div>
+          ))}
         </div>
         <div className="flex justify-end gap-2">
           <Button type="button" size="sm" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
