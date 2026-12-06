@@ -1,6 +1,7 @@
 # Roadmap
 
 ## In progress
+- [x] PO Print PDF rebuilt to prepare and print on the same page (hidden frame) instead of a pop-up tab; browser check with the real brochure + 2 files reached the print screen in 2.26s with no errors. Signed-in real-PO check unavailable (external auth).
 - [x] Investigate the reported 30-second PO print failure: server logs completed the reported PO in about one second; its actual brochure downloaded and printed in a real-row browser check. Public attachment downloads now bypass auth refresh, render/public-download waits are bounded, progress identifies the file/page, and actual errors are preserved/logged. Eight regression tests passed; actual brochure + PO printed in 1.68s with a mocked render response, immediate feedback and no runtime errors. The exact signed-in failure remains unreproduced because external auth prevents sandbox sign-in.
   - Checked the job PO table, row/content/actions bridge, progress dialog, popup, shared attachment resolver/download/rendering and render-only/email function. All PO print entry points use the same corrected path; no other PO-print background job or database function exists. Email layout, permissions and existing paid/sent/closed records remain unchanged.
 - [x] Speed up PO Print PDF preparation and immediately show the shared animated “Building the file…” indicator; five attachment tests and five email/print tests passed, browser fixture printed all six pages in 2.47s with feedback at 0.33s; real signed-in PO timing unavailable with external auth.
