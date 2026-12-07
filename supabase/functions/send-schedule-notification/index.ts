@@ -49,7 +49,10 @@ const formatDate = (dateString: string): string => {
 };
 
 const generateEmailHTML = (data: ScheduleNotificationRequest): string => {
-  const { recipientName, projectName, projectAddress, projectManagerName, projectManagerPhone, projectManagerEmail, tasks, timeframe, customMessage, companyId, representativeId } = data;
+  const { recipientName, projectName, projectAddress, projectManagerName, projectManagerPhone, projectManagerEmail, tasks, customMessage, companyId, representativeId } = data;
+
+  // Greeting uses the recipient's first name only.
+  const firstName = (recipientName || '').trim().split(/\s+/)[0];
 
   // Sort tasks chronologically by start date (earliest first)
   const sortedTasks = [...tasks].sort((a, b) => {
@@ -134,8 +137,8 @@ const generateEmailHTML = (data: ScheduleNotificationRequest): string => {
                                 <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="width: 100%; margin: 0 0 30px 0; border-collapse: collapse;">
                                     <tr>
                                         <td style="background-color: #f8f8f8; padding: 25px; margin: 0;">
-                                            <h2 style="color: #000000; font-size: 20px; font-weight: 600; margin: 0 0 15px 0; line-height: 1.3; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">Hello ${recipientName},</h2>
-                                            <p style="color: #666666; font-size: 16px; margin: 0; line-height: 1.5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">You have tasks scheduled to start in the next ${timeframe}. Please confirm or deny by clicking the buttons below.</p>
+                                            <h2 style="color: #000000; font-size: 20px; font-weight: 600; margin: 0 0 15px 0; line-height: 1.3; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">${firstName},</h2>
+                                            <p style="color: #666666; font-size: 16px; margin: 0; line-height: 1.5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">Please confirm or deny the tasks by clicking below.</p>
                                             ${customMessage ? `
                                                 <div style="margin-top: 20px; padding: 15px; background: #e0f2fe; border-left: 4px solid #0284c7; border-radius: 4px;">
                                                     <p style="margin: 0; color: #0c4a6e; font-style: italic; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">"${customMessage}"</p>
