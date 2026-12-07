@@ -180,7 +180,7 @@ const generateEmailHTML = (data: ScheduleNotificationRequest): string => {
                                     <!-- Contact Header -->
                                     <tr>
                                         <td style="background-color: #000000; color: #ffffff; padding: 15px 20px; font-size: 16px; font-weight: 600; margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">
-                                            Project Manager
+                                            Construction Manager
                                         </td>
                                     </tr>
                                     <!-- Contact Content -->
@@ -250,7 +250,22 @@ const handler = async (req: Request): Promise<Response> => {
     if (requestData.projectId) {
       try {
         const contacts = await resolveNotificationContacts(supabase, requestData.projectId, "schedule");
-        if (contacts.primary) {
+        // Contact block always shows the job's Construction Manager when one is set.
+        const { data: proj } = await supabase
+          .from('projects').select('construction_manager').eq('id', requestData.projectId).maybeSingle();
+        let cm: any = null;
+        if (proj?.construction_manager) {
+          const { data } = await supabase.from('users')
+            .select('first_name, last_name, email, phone_number, company_name')
+            .eq('id', proj.construction_manager).maybeSingle();
+          cm = data;
+        }
+        if (cm) {
+          requestData.projectManagerName = `${cm.first_name || ''} ${cm.last_name || ''}`.trim() || requestData.projectManagerName;
+          requestData.projectManagerPhone = cm.phone_number || requestData.projectManagerPhone;
+          requestData.projectManagerEmail = cm.email || requestData.projectManagerEmail;
+          if (cm.company_name) senderCompanyName = cm.company_name;
+        } else if (contacts.primary) {
           requestData.projectManagerName =
             `${contacts.primary.first_name || ''} ${contacts.primary.last_name || ''}`.trim() ||
             requestData.projectManagerName;
