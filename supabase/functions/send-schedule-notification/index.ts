@@ -29,6 +29,7 @@ interface ScheduleNotificationRequest {
     start_date: string;
     end_date: string;
     resources: string;
+    parent_task_name?: string;
   }>;
   timeframe: string;
   customMessage?: string;
@@ -59,7 +60,7 @@ const generateEmailHTML = (data: ScheduleNotificationRequest): string => {
 
   const tasksList = sortedTasks.map(task => `
     <tr>
-      <td style="padding: 10px 8px; border-bottom: 1px solid #e5e5e5; font-size: 13px; color: #000000; white-space: nowrap; font-weight: 600; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; margin: 0;">${task.task_name}</td>
+      <td style="padding: 10px 8px; border-bottom: 1px solid #e5e5e5; font-size: 13px; color: #000000; white-space: nowrap; font-weight: 600; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; margin: 0;">${task.parent_task_name ? `<div style="font-size: 11px; font-weight: 600; color: #666666; text-transform: uppercase; letter-spacing: 0.3px; margin: 0 0 2px 0;">${task.parent_task_name}</div>` : ''}${task.task_name}</td>
       <td style="padding: 10px 8px; border-bottom: 1px solid #e5e5e5; font-size: 13px; color: #333333; white-space: nowrap; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; margin: 0;">${formatDate(task.start_date)}</td>
       <td style="padding: 10px 8px; border-bottom: 1px solid #e5e5e5; font-size: 13px; color: #333333; white-space: nowrap; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; margin: 0;">${formatDate(task.end_date)}</td>
       <td style="padding: 10px 8px; border-bottom: 1px solid #e5e5e5; text-align: center; white-space: nowrap; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; margin: 0;">

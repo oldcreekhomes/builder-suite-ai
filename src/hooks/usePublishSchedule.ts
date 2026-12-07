@@ -64,7 +64,7 @@ export const usePublishSchedule = (projectId: string) => {
       // 1. Get all tasks for this project directly from the table
       const { data: tasks, error: tasksError } = await supabase
         .from('project_schedule_tasks')
-        .select('id, task_name, start_date, end_date, resources, progress')
+        .select('id, task_name, start_date, end_date, resources, progress, hierarchy_number')
         .eq('project_id', projectId);
 
       if (tasksError) {
@@ -277,7 +277,13 @@ export const usePublishSchedule = (projectId: string) => {
                 task_name: task.task_name,
                 start_date: task.start_date,
                 end_date: task.end_date,
-                resources: task.resources
+                resources: task.resources,
+                parent_task_name: (() => {
+                  const h: string = task.hierarchy_number || '';
+                  if (!h.includes('.')) return '';
+                  const parentH = h.split('.').slice(0, -1).join('.');
+                  return (tasks || []).find((t: any) => t.hierarchy_number === parentH)?.task_name || '';
+                })()
               })),
               timeframe: `${data.daysFromToday} weeks`,
               customMessage: data.message,
