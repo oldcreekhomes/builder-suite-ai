@@ -415,41 +415,56 @@ export function StructuredAddressInput({
       {/* Street Address and Suite on same row */}
       <div className="grid grid-cols-3 gap-4">
         <div className="space-y-2 col-span-2">
-          <Label htmlFor="address_line_1">Street Address <span className="text-destructive">*</span></Label>
+          <Label htmlFor="bs-f-1">Street Address <span className="text-destructive">*</span></Label>
           <Input
-            id="address_line_1"
+            id="bs-f-1"
+            name="bs-f-1"
             ref={streetInputRef}
             defaultValue={value.address_line_1}
             onChange={handleStreetChange}
-            placeholder="Start typing address..."
+            placeholder="Start typing..."
             disabled={disabled}
             className="bg-background"
+            autoComplete="one-time-code"
+            data-lpignore="true"
+            data-form-type="other"
+            data-1p-ignore="true"
           />
         </div>
         
         <div className="space-y-2">
-          <Label htmlFor="address_line_2">Suite/Apt</Label>
+          <Label htmlFor="bs-f-2">Suite/Apt</Label>
           <Input
-            id="address_line_2"
+            id="bs-f-2"
+            name="bs-f-2"
             value={localAddressLine2}
             onChange={(e) => handleFieldChange('address_line_2', e.target.value)}
             placeholder="Suite 100"
             disabled={disabled}
             className="bg-background"
+            autoComplete="one-time-code"
+            data-lpignore="true"
+            data-form-type="other"
+            data-1p-ignore="true"
           />
         </div>
       </div>
 
       <div className="grid grid-cols-3 gap-4">
         <div className="space-y-2">
-          <Label htmlFor="city">City</Label>
+          <Label htmlFor="bs-f-3">City</Label>
           <Input
-            id="city"
+            id="bs-f-3"
+            name="bs-f-3"
             value={localCity}
             onChange={(e) => handleFieldChange('city', e.target.value)}
             placeholder="City"
             disabled={disabled}
             className="bg-background"
+            autoComplete="one-time-code"
+            data-lpignore="true"
+            data-form-type="other"
+            data-1p-ignore="true"
           />
         </div>
 
@@ -497,14 +512,19 @@ export function StructuredAddressInput({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="zip_code">Zip Code</Label>
+          <Label htmlFor="bs-f-5">Zip Code</Label>
           <Input
-            id="zip_code"
+            id="bs-f-5"
+            name="bs-f-5"
             value={localZipCode}
             onChange={(e) => handleFieldChange('zip_code', e.target.value)}
             placeholder="12345"
             disabled={disabled}
             className="bg-background"
+            autoComplete="one-time-code"
+            data-lpignore="true"
+            data-form-type="other"
+            data-1p-ignore="true"
           />
         </div>
       </div>
