@@ -70,6 +70,27 @@ export function PlaidConnectButton({ connected, onConnected }: { connected: bool
     if (linkToken && ready) open();
   }, [linkToken, ready, open]);
 
+  // Plaid's window sits outside any open dialog. Keep the dialog's focus trap and
+  // click blocking from stealing focus from Plaid while it is open.
+  useEffect(() => {
+    if (!linkToken) return;
+    const isPlaid = (el: EventTarget | null) =>
+      el instanceof HTMLElement && (el.tagName === "IFRAME" && /plaid/i.test(el.id + " " + (el as HTMLIFrameElement).src) || !!el.closest?.('[id^="plaid-link"]'));
+    const stop = (e: FocusEvent) => {
+      if (isPlaid(e.target) || isPlaid(e.relatedTarget)) e.stopImmediatePropagation();
+    };
+    window.addEventListener("focusin", stop, true);
+    window.addEventListener("focusout", stop, true);
+    const style = document.createElement("style");
+    style.textContent = 'iframe[id^="plaid-link"]{pointer-events:auto !important;}';
+    document.head.appendChild(style);
+    return () => {
+      window.removeEventListener("focusin", stop, true);
+      window.removeEventListener("focusout", stop, true);
+      style.remove();
+    };
+  }, [linkToken]);
+
   const start = async () => {
     setLoading(true);
     try {
