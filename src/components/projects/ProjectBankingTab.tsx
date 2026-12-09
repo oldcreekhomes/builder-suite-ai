@@ -5,6 +5,9 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
+import { RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { PlaidConnectButton, invokePlaid } from "@/components/banking/PlaidConnectButton";
 
 const NONE = "none";
 const fmt = (n: number | null) =>
@@ -76,6 +79,24 @@ export function ProjectBankingTab({ projectId }: { projectId: string; onSaved?: 
     persist(show, v, () => setLinked(prev));
   };
 
+  const [syncing, setSyncing] = useState(false);
+  const reload = () =>
+    ["project-banking", "project-cash-position", "bank-connection-accounts"].forEach((k) =>
+      queryClient.invalidateQueries({ queryKey: [k] }),
+    );
+  const refreshBalances = async () => {
+    setSyncing(true);
+    try {
+      await invokePlaid({ action: "refresh" });
+      toast.success("Balances refreshed");
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      reload();
+      setSyncing(false);
+    }
+  };
+
   if (isLoading || !data) return <p className="text-sm text-muted-foreground py-4">Loading…</p>;
 
   return (
@@ -104,9 +125,16 @@ export function ProjectBankingTab({ projectId }: { projectId: string; onSaved?: 
             ))}
           </SelectContent>
         </Select>
-        {data.accounts.length === 0 && (
-          <p className="text-xs text-muted-foreground">No banks connected yet. Use Add Bank on Cash Position first.</p>
-        )}
+        <div className="flex items-center gap-2 pt-1">
+          <PlaidConnectButton connected={data.accounts.length > 0} onConnected={reload} />
+          <Button variant="outline" size="sm" className="h-9" onClick={refreshBalances} disabled={syncing}>
+            <RefreshCw className={`h-4 w-4 mr-1 ${syncing ? "animate-spin" : ""}`} />
+            Refresh Balances
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Missing an account? Click {data.accounts.length > 0 ? "Add Bank" : "Connect Bank"}, sign in to the bank and check that account. Existing job links are kept.
+        </p>
       </div>
       )}
 
