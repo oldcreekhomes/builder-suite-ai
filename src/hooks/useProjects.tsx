@@ -38,10 +38,12 @@ export const useProjects = () => {
       }
 
       console.log("useProjects: Fetching projects for user", user.id);
-      const [{ data: rawProjects, error: projectsError }, { data: exclusions }] = await Promise.all([
+      const [{ data: rawProjects, error: projectsError }, { data: exclusions, error: exclusionsError }] = await Promise.all([
         supabase.from('projects').select('*').order('created_at', { ascending: false }),
         (supabase as any).from('project_access_exclusions').select('project_id').eq('user_id', user.id),
       ]);
+      // Fail closed: never show an unfiltered list when access can't be checked
+      if (exclusionsError) throw exclusionsError;
       // Hide jobs this person was turned off for in Edit Project → Employee Access
       const excludedIds = new Set<string>((exclusions || []).map((r: any) => r.project_id));
       const projectsData = (rawProjects || []).filter(p => !excludedIds.has(p.id));
@@ -89,6 +91,7 @@ export const useProjects = () => {
       return projects;
     },
     enabled: !!user,
-    staleTime: 2 * 60 * 1000,
+    staleTime: 30 * 1000,
+    refetchOnWindowFocus: true,
   });
 };

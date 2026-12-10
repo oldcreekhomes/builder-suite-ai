@@ -40,6 +40,7 @@ export function ProjectEmployeeAccessTab({ projectId }: Props) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey });
       queryClient.invalidateQueries({ queryKey: ["project-access-exclusions-mine"] });
+      queryClient.invalidateQueries({ queryKey: ["projects"] });
     },
     onError: () => toast({ title: "Error", description: "Could not update access", variant: "destructive" }),
   });

@@ -7311,6 +7311,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_project_excluded_for_me: {
+        Args: { _project_id: string }
+        Returns: boolean
+      }
       mark_conversation_as_read: {
         Args: { other_user_id_param: string }
         Returns: undefined

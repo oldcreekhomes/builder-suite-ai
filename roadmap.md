@@ -34,3 +34,5 @@
 - [x] Restore confirmed identical PDF for all six Oct 12 batch checks and protect shared file references from deletion (six attachments verified; three deletion-safety tests passed; signed-in preview unavailable)
 - [ ] Green Landscaping MSG527 — how/when was it actually paid?
 - [ ] Airtron at 1 East Custis — resend HVAC package invite or upload proposal
+- [x] Hide jobs from employees turned off in Employee Access (server-side block + menu fail-closed); signed-in check as Steven unavailable
+- [ ] Journal Entry Memorize button (paused; resume next)
