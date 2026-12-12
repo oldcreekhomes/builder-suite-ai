@@ -437,7 +437,7 @@ export default function ProjectDrawings() {
           {openSheet && (<>
             <DialogHeader className="flex-row items-center justify-between gap-3 space-y-0">
               <DialogTitle className="truncate">
-                {viewerIndex >= 0 && `Sheet ${viewerIndex + 1} of ${viewerSheets.length} · `}{openSheet.sheet_number}{openSheet.title ? ` · ${openSheet.title}` : ""}
+                {viewerIndex >= 0 ? `Sheet ${viewerIndex + 1} of ${viewerSheets.length}` : `Sheet ${openSheet.sheet_number}`}{openSheet.title ? ` · ${openSheet.title}` : ""}
               </DialogTitle>
               <div className="flex items-center gap-2 shrink-0">
                 <Button variant="outline" size="icon" aria-label="Previous sheet" disabled={viewerIndex <= 0} onClick={() => goToSheet(-1)}><ChevronLeft className="h-4 w-4" /></Button>
@@ -458,7 +458,6 @@ export default function ProjectDrawings() {
                           </div>
                         </div>
                         <div className="text-muted-foreground">{format(new Date(v.uploaded_at), "MM/dd/yyyy")}</div>
-                        {v.set_name && <div className="text-muted-foreground truncate" title={v.set_name}>{v.set_name}</div>}
                       </div>
                     ))}
                   </PopoverContent>
