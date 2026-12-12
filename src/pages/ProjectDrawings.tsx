@@ -374,6 +374,7 @@ export default function ProjectDrawings() {
                 <Button variant="outline" size="sm" onClick={() => folderRef.current?.click()} disabled={preparing}>
                   <FolderOpen className="h-4 w-4 mr-2" />Choose Folder
                 </Button>
+                <Input placeholder="Search sheet number or title" value={search} onChange={(e) => updateSearchParam("q", e.target.value)} className="h-9 w-64" />
               </div>
             }
           />
@@ -392,7 +393,6 @@ export default function ProjectDrawings() {
                 <p className="text-sm text-muted-foreground">Supports: PDF, PNG, JPG</p></>)}
               </div>
             </Card>
-            <Input placeholder="Search sheet number or title" value={search} onChange={(e) => updateSearchParam("q", e.target.value)} className="max-w-sm" />
             {isLoading ? <p className="text-sm text-muted-foreground">Loading...</p> :
               disciplineGroups.length === 0 ? <p className="text-sm text-muted-foreground">No drawings yet. Upload a PDF drawing set to get started.</p> :
               <Tabs value={activeDiscipline} onValueChange={(value) => updateSearchParam("discipline", value)} className="space-y-4">
