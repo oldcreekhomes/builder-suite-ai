@@ -40,8 +40,8 @@ export function BillMentionHistory({ billId, open }: { billId?: string; open: bo
       const status = m.notification_sent_at ? 'Email sent' : m.notification_status === 'failed' ? 'Email not sent' : 'Sending email…';
       return <div key={m.id} className="bg-muted/50 rounded-md p-3 text-sm border border-border/50">
         <div className="flex items-center justify-between mb-1.5">
-          <div className="flex items-center gap-1.5 text-muted-foreground"><User className="h-3 w-3" /><span className="font-medium">{author}</span></div>
-          <div className="flex items-center gap-1 text-xs text-muted-foreground"><Calendar className="h-3 w-3" /><span>{format(new Date(m.created_at), 'MM/dd/yyyy')} · {status}</span></div>
+          <div className="flex items-center gap-1.5 text-muted-foreground"><User className="h-3 w-3" /><span className="font-medium">{author}</span><span className="text-xs">· {status}</span></div>
+          <div className="flex items-center gap-1 text-xs text-muted-foreground"><Calendar className="h-3 w-3" /><span>{format(new Date(m.created_at), 'MM/dd/yyyy')}</span></div>
         </div>
         <p className="whitespace-pre-wrap">{m.note_text}</p>
         {!m.notification_sent_at && m.notification_status === 'failed' && <Button variant="outline" size="sm" className="mt-2" disabled={retry.isPending} onClick={() => retry.mutate(m.id)}>Retry notification</Button>}
