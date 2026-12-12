@@ -41,3 +41,12 @@ Deno.test('Already-sent notifications are not emailed again', async () => {await
 Deno.test('Concurrent notification claims do not duplicate an email', async () => {await withFixture(async sent => {const response=await handler(request({mentionIds:[id]})); assertEquals((await response.json()).results[0].status,'sending'); assertEquals(sent.length,0);},{claimed:false});});
 Deno.test('Successful notification includes saved note, invoice, cents and exact bill link', async () => {await withFixture(async (sent,updates) => {const response=await handler(request({mentionIds:[id]})); assertEquals((await response.json()).results[0].status,'sent'); assertEquals(sent.length,1); const email=sent[0] as any; assertEquals(email.to,['matt@example.test']); assert(email.html.includes('@Matt Gray please review')); assert(email.html.includes('$12.34')); assert(email.html.includes(`tab=review&amp;billId=${billId}`)); assertEquals((updates[0] as any).notification_status,'sent'); assert(!!(updates[0] as any).notification_sent_at);});});
 Deno.test('Provider failure stays retryable and never falsely stamps sent', async () => {await withFixture(async (_sent,updates) => {const response=await handler(request({mentionIds:[id]})); assertEquals((await response.json()).results[0].status,'failed'); assertEquals((updates[0] as any).notification_status,'failed'); assertEquals((updates[0] as any).notification_sent_at,undefined); assertEquals((updates[0] as any).claimed_at,null);},{fail:true});});
+Deno.test('Existing email options and attachments are preserved through the linked sender', async () => {
+ await withFixture(async sent => {
+  const { Resend } = await import('../_shared/resend.ts');
+  const result = await new Resend().emails.send({from:'BuilderSuite ML <noreply@transactional.buildersuiteml.com>',to:['matt@example.test'],subject:'Test',html:'Body',replyTo:'author@example.test',attachments:[{filename:'invoice.pdf',content:'fixture-base64'}]});
+  assertEquals(result.error,null); assertEquals(sent.length,1);
+  assertEquals((sent[0] as any).reply_to,'author@example.test');
+  assertEquals((sent[0] as any).attachments,[{filename:'invoice.pdf',content:'fixture-base64'}]);
+ });
+});

@@ -1404,7 +1404,8 @@ export function EditBillDialog({ open, onOpenChange, billId }: EditBillDialogPro
             vendor: companies?.find(c => c.id === vendor)?.company_name || 'Unknown Vendor',
             amount: roundCents(jobCostSubtotal + expenseSubtotal)
           }}
-          initialValue={internalNotes}
+          initialValue={internalNotes || billData?.notes || ""}
+          stageNote
           onSave={setInternalNotes}
         />
 

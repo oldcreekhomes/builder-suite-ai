@@ -1,7 +1,7 @@
 # Roadmap
 
 ## In progress
-- [ ] Internal bill notes: inline team mentions, tenant/job-safe notification history, immediate emails, direct bill links, and regression checks.
+- [x] Internal bill notes: inline team mentions, tenant/job-safe notification history, immediate email dispatch, direct bill links and retries; browser fixture and focused logic/email tests passed. Actual signed-in live email delivery remains unverified (external auth).
 - [x] PO Print PDF rebuilt to prepare and print on the same page (hidden frame) instead of a pop-up tab; browser check with the real brochure + 2 files reached the print screen in 2.26s with no errors. Signed-in real-PO check unavailable (external auth).
 - [x] Investigate the reported 30-second PO print failure: server logs completed the reported PO in about one second; its actual brochure downloaded and printed in a real-row browser check. Public attachment downloads now bypass auth refresh, render/public-download waits are bounded, progress identifies the file/page, and actual errors are preserved/logged. Eight regression tests passed; actual brochure + PO printed in 1.68s with a mocked render response, immediate feedback and no runtime errors. The exact signed-in failure remains unreproduced because external auth prevents sandbox sign-in.
   - Checked the job PO table, row/content/actions bridge, progress dialog, popup, shared attachment resolver/download/rendering and render-only/email function. All PO print entry points use the same corrected path; no other PO-print background job or database function exists. Email layout, permissions and existing paid/sent/closed records remain unchanged.

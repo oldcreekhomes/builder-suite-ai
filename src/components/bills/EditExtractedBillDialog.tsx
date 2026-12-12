@@ -1694,6 +1694,8 @@ export function EditExtractedBillDialog({
         amount: 0,
       }}
       initialValue={internalNotes}
+        projectId={projectId}
+        stageNote
       onSave={(notes) => setInternalNotes(notes)}
     />
     <BillPOSummaryDialog

@@ -1213,6 +1213,8 @@ export function ManualBillEntry() {
           }, 0)
         }}
         initialValue={internalNotes}
+        projectId={projectId}
+        stageNote
         onSave={(notes) => setInternalNotes(notes)}
       />
     </Card>

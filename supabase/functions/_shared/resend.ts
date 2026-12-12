@@ -3,11 +3,13 @@ export async function sendResendEmail(payload: Record<string, unknown>, idempote
   const key = Deno.env.get('RESEND_API_KEY');
   const lovableKey = Deno.env.get('LOVABLE_API_KEY');
   if (!key || !lovableKey) throw new Error('Email connection is not configured');
+  const { replyTo, scheduledAt, ...rest } = payload;
+  const providerPayload = { ...rest, ...(replyTo ? { reply_to: replyTo } : {}), ...(scheduledAt ? { scheduled_at: scheduledAt } : {}) };
   const response = await fetch('https://connector-gateway.lovable.dev/resend/emails', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${lovableKey}`, 'X-Connection-Api-Key': key,
       ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}) },
-    body: JSON.stringify(payload), signal: AbortSignal.timeout(20000),
+    body: JSON.stringify(providerPayload), signal: AbortSignal.timeout(20000),
   });
   if (!response.ok) {
     const details = await response.text();

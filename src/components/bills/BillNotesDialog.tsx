@@ -11,7 +11,7 @@ import { BillMentionTextarea } from "./BillMentionTextarea";
 import { BillMentionHistory } from "./BillMentionHistory";
 import { toast } from "@/hooks/use-toast";
 import { StickyNote, User, Calendar } from "lucide-react";
-import { parseBillNotes } from "@/lib/billNoteUtils";
+import { appendBillNote, formatBillNote, parseBillNotes } from "@/lib/billNoteUtils";
 import { supabase } from "@/integrations/supabase/client";
 
 interface BillNotesDialogProps {
@@ -24,6 +24,8 @@ interface BillNotesDialogProps {
   initialValue: string;
   onSave: (notes: string) => void | Promise<unknown>;
   billId?: string;
+  projectId?: string;
+  stageNote?: boolean;
 }
 
 export function BillNotesDialog({
@@ -33,6 +35,8 @@ export function BillNotesDialog({
   initialValue,
   onSave,
   billId,
+  projectId,
+  stageNote = false,
 }: BillNotesDialogProps) {
   const [newNote, setNewNote] = useState("");
   const [saving, setSaving] = useState(false);
@@ -110,7 +114,16 @@ export function BillNotesDialog({
   const handleSave = async () => {
     setSaving(true);
     try {
-      await onSave(newNote);
+      let noteToSave = newNote;
+      if (stageNote) {
+        const { data: { user }, error: authError } = await supabase.auth.getUser();
+        if (authError || !user) throw new Error("Sign in to save notes");
+        const { data: author, error } = await supabase.from("users").select("first_name,last_name").eq("id", user.id).single();
+        if (error) throw error;
+        const name = `${author.first_name || ""} ${author.last_name || ""}`.trim() || "Team member";
+        noteToSave = appendBillNote(initialValue, formatBillNote(name, newNote));
+      }
+      await onSave(noteToSave);
       setNewNote("");
       onOpenChange(false);
     } catch {
@@ -145,6 +158,7 @@ export function BillNotesDialog({
             <label className="text-sm font-medium mb-2 block">Add a note</label>
             <BillMentionTextarea
               billId={billId}
+              projectId={projectId}
               aria-label="Add a note"
               placeholder="Type your note here..."
               value={newNote}
