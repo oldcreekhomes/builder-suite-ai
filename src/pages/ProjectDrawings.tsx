@@ -14,7 +14,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MlProcessingMessage } from "@/components/ui/ml-processing-message";
 import { DeleteConfirmationDialog } from "@/components/ui/delete-confirmation-dialog";
-import { Upload, X, Loader2, Trash2, ExternalLink, FileText, FolderOpen, ChevronLeft, ChevronRight, ChevronDown, Copy } from "lucide-react";
+import { Upload, X, Loader2, Trash2, ExternalLink, FileText, FolderOpen, ChevronLeft, ChevronRight, ChevronDown } from "lucide-react";
+import { FileShareModal } from "@/components/files/components/FileShareModal";
+import { FolderShareModal } from "@/components/files/components/FolderShareModal";
 import { useDropzone } from "react-dropzone";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -343,29 +345,18 @@ export default function ProjectDrawings() {
   const [renameSheet, setRenameSheet] = useState<Sheet | null>(null);
   const [renameTitle, setRenameTitle] = useState("");
   const [bulkDelete, setBulkDelete] = useState<Sheet[] | null>(null);
-  const [share, setShare] = useState<{ names: string[]; link: string; busy: boolean } | null>(null);
-  const shareSelected = async (list: Sheet[]) => {
+  const [shareFiles, setShareFiles] = useState<any[] | null>(null);
+  const [shareFolderPath, setShareFolderPath] = useState("");
+  const shareSelected = (list: Sheet[]) => {
     const picks = list.filter((x) => selected.has(x.id) && currentOf(x));
     if (!picks.length) return;
-    const names = picks.map((sh) => `${sh.sheet_number}${sh.title ? ` - ${sh.title}` : ""}`.replace(/[\\/:*?"<>|]/g, "-") + ".pdf");
-    setShare({ names, link: "", busy: true });
-    try {
-      const { data: u } = await supabase.auth.getUser();
-      if (!u.user) throw new Error("You must be signed in to share.");
-      const shareId = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
-      const files = picks.map((sh, i) => { const c = currentOf(sh)!; return { id: c.id, original_filename: names[i], relative_path: names[i], file_size: 0, file_type: "pdf", storage_path: c.file_path, project_id: projectId, uploaded_by: c.uploaded_by, uploaded_at: c.uploaded_at }; });
-      const single = files.length === 1;
-      const { error } = await db.from("shared_links").insert({
-        share_id: shareId, share_type: single ? "file" : "folder",
-        data: single ? { files } : { folder_path: "Drawings", folders: [], files },
-        created_by: u.user.id, expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-      });
-      if (error) throw error;
-      setShare({ names, link: `https://nlmnwlvmmkngrgatnzkj.supabase.co/functions/v1/share-redirect?id=${shareId}&type=f`, busy: false });
-    } catch (e: any) {
-      setShare(null);
-      toast({ title: "Share failed", description: e?.message ?? String(e), variant: "destructive" });
-    }
+    const files = picks.map((sh) => {
+      const c = currentOf(sh)!;
+      const name = `${sh.sheet_number}${sh.title ? ` - ${sh.title}` : ""}`.replace(/[\\/:*?"<>|]/g, "-") + ".pdf";
+      return { id: c.id, project_id: projectId!, original_filename: name, relative_path: name, file_size: 0, file_type: "pdf", storage_path: c.file_path, uploaded_by: c.uploaded_by ?? "", uploaded_at: c.uploaded_at };
+    });
+    setShareFolderPath(`Drawings ${format(new Date(), "MM-dd-yyyy h:mm:ss a")}`);
+    setShareFiles(files);
   };
   const saveRename = async () => {
     const sh = renameSheet; if (!sh) return;
@@ -614,23 +605,8 @@ export default function ProjectDrawings() {
         description="Every version of the selected drawings will be deleted. This can't be undone."
         onConfirm={async () => { const l = bulkDelete; setBulkDelete(null); if (l) await deleteSheets(l); }}
       />
-      <Dialog open={!!share} onOpenChange={(o) => { if (!o) setShare(null); }}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader><DialogTitle>{share?.names.length === 1 ? "Share Drawing" : `Share ${share?.names.length ?? 0} Drawings`}</DialogTitle></DialogHeader>
-          <div className="p-2 bg-yellow-50 border border-yellow-200 rounded text-yellow-800 text-sm">⚠️ This link will expire in 7 days. Please download the files within this timeframe.</div>
-          <div className="max-h-40 overflow-y-auto text-sm space-y-1">
-            {share?.names.map((n) => <div key={n} className="flex items-center gap-2 truncate"><FileText className="h-4 w-4 shrink-0 text-muted-foreground" />{n}</div>)}
-          </div>
-          {share?.busy ? (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Generating share link...</div>
-          ) : (
-            <div className="flex gap-2">
-              <Input aria-label="Share link" value={share?.link ?? ""} readOnly className="flex-1" />
-              <Button variant="outline" size="icon" aria-label="Copy link" onClick={async () => { await navigator.clipboard.writeText(share?.link ?? ""); toast({ title: "Copied!", description: "Link copied to clipboard" }); }}><Copy className="h-4 w-4" /></Button>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+      <FileShareModal isOpen={shareFiles?.length === 1} onClose={() => setShareFiles(null)} file={shareFiles?.length === 1 ? shareFiles[0] : null} />
+      <FolderShareModal isOpen={(shareFiles?.length ?? 0) > 1} onClose={() => setShareFiles(null)} folderPath={shareFolderPath} files={(shareFiles?.length ?? 0) > 1 ? shareFiles! : []} folders={[]} projectId={projectId!} />
       <Dialog open={!!renameSheet} onOpenChange={(o) => { if (!o) setRenameSheet(null); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>Rename sheet {renameSheet?.sheet_number}</DialogTitle></DialogHeader>
