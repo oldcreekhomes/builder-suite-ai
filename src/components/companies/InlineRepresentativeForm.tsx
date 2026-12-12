@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Separator } from "@/components/ui/separator";
+import { ServiceAreaSelector } from "@/components/companies/ServiceAreaSelector";
 
 const representativeSchema = z.object({
   first_name: z.string().min(1, "First name is required"),
@@ -28,6 +29,7 @@ const representativeSchema = z.object({
   email: z.string().min(1, "Email is required").email("Invalid email address"),
   phone_number: z.string().optional(),
   title: z.string().min(1, "Title is required"),
+  service_areas: z.array(z.string()).min(1, "At least one service area is required"),
   receive_bid_notifications: z.boolean().default(false),
   receive_schedule_notifications: z.boolean().default(false),
   receive_po_notifications: z.boolean().default(false),
@@ -45,26 +47,47 @@ export interface InlineRepresentativeFormRef {
   reset: () => void;
 }
 
-export const InlineRepresentativeForm = forwardRef<InlineRepresentativeFormRef>(
-  (_, ref) => {
+interface InlineRepresentativeFormProps {
+  companyServiceAreas: string[];
+}
+
+const getBlankRepresentativeData = (serviceAreas: string[]): InlineRepresentativeData => ({
+  first_name: "",
+  last_name: "",
+  email: "",
+  phone_number: "",
+  title: "",
+  service_areas: serviceAreas,
+  receive_bid_notifications: false,
+  receive_schedule_notifications: false,
+  receive_po_notifications: false,
+});
+
+export const InlineRepresentativeForm = forwardRef<InlineRepresentativeFormRef, InlineRepresentativeFormProps>(
+  ({ companyServiceAreas }, ref) => {
+    const companyServiceAreasRef = useRef(companyServiceAreas);
+    const serviceAreasManuallyEdited = useRef(false);
+    companyServiceAreasRef.current = companyServiceAreas;
+
     const form = useForm<InlineRepresentativeData>({
       resolver: zodResolver(representativeSchema),
-      defaultValues: {
-        first_name: "",
-        last_name: "",
-        email: "",
-        phone_number: "",
-        title: "",
-        receive_bid_notifications: false,
-        receive_schedule_notifications: false,
-        receive_po_notifications: false,
-      },
+      defaultValues: getBlankRepresentativeData(companyServiceAreas),
     });
+
+    const companyServiceAreasKey = companyServiceAreas.join("\n");
+    useEffect(() => {
+      if (!serviceAreasManuallyEdited.current) {
+        form.setValue("service_areas", companyServiceAreasRef.current);
+      }
+    }, [companyServiceAreasKey, form]);
 
     useImperativeHandle(ref, () => ({
       validate: () => form.trigger(),
       getValues: () => form.getValues(),
-      reset: () => form.reset(),
+      reset: () => {
+        serviceAreasManuallyEdited.current = false;
+        form.reset(getBlankRepresentativeData(companyServiceAreasRef.current));
+      },
     }));
 
     return (
@@ -157,6 +180,29 @@ export const InlineRepresentativeForm = forwardRef<InlineRepresentativeFormRef>(
               )}
             />
           </div>
+
+          <FormField
+            control={form.control}
+            name="service_areas"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Service Areas <span className="text-destructive">*</span></FormLabel>
+                <FormControl>
+                  <ServiceAreaSelector
+                    selectedAreas={field.value}
+                    onAreasChange={(areas) => {
+                      serviceAreasManuallyEdited.current = true;
+                      field.onChange(areas);
+                    }}
+                  />
+                </FormControl>
+                <p className="text-sm text-muted-foreground">
+                  Inherited from the company. Change them here if this representative covers different areas.
+                </p>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
 
           <div className="pt-2">
             <Separator className="mb-4" />

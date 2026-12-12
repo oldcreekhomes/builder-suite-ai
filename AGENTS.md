@@ -39,3 +39,4 @@
 - PO print downloads validated public email attachment URLs directly without waiting on auth refresh; signed/private files retain authenticated storage access, and public downloads and render requests have bounded waits with file-specific progress/errors to avoid silent stalls.
 - PO Print PDF builds and prints inside a hidden same-page iframe, never a popup tab, with bounded font/image waits; a popup puts the preparing tab in the background where Chrome throttles it (30s+ stalls) and can be blocked or closed mid-build.
 - Schedule notification emails show the job's Construction Manager (projects.construction_manager) in the contact block, falling back to the schedule primary recipient only when none is set; subcontractors should contact the person running the site.
+- Add Company explicitly saves representative service areas, inheriting the company's effective areas unless overridden; blank areas hide representatives from regional resource pickers.

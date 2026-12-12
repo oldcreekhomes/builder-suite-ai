@@ -43,7 +43,7 @@ import { DuplicateCompanyWarning } from "@/components/companies/DuplicateCompany
 import { Search, HelpCircle } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Json } from "@/integrations/supabase/types";
-import { normalizeServiceAreas, inferServiceAreaFromAddress } from "@/lib/serviceArea";
+import { getCompanyServiceAreasOrDefault, normalizeServiceAreas } from "@/lib/serviceArea";
 import {
   getCompanyRequirementErrors,
   getRequiredCompanyFieldLabels,
@@ -174,6 +174,13 @@ export function AddCompanyDialog({
 
   const engagementType = form.watch("engagement_type");
   const isSupplier = engagementType === "supplier";
+  const [addressLine1, city, state] = form.watch(["address_line_1", "city", "state"]);
+  const companyServiceAreas = getCompanyServiceAreasOrDefault({
+    service_areas: selectedServiceAreas,
+    address_line_1: addressLine1,
+    city,
+    state,
+  });
 
   // Handle place selection from Google Places
   const handlePlaceSelected = useCallback((place: google.maps.places.PlaceResult) => {
@@ -300,13 +307,12 @@ export function AddCompanyDialog({
         phone_number: data.phone_number || null,
         website: data.website || null,
         home_builder_id: homeBuilderIdToUse,
-        service_areas: normalizeServiceAreas(selectedServiceAreas).length > 0
-          ? normalizeServiceAreas(selectedServiceAreas)
-          : [inferServiceAreaFromAddress({
-              state: data.state,
-              city: data.city,
-              address_line_1: data.address_line_1,
-            }) ?? "Washington, DC"],
+        service_areas: getCompanyServiceAreasOrDefault({
+          service_areas: selectedServiceAreas,
+          state: data.state,
+          city: data.city,
+          address_line_1: data.address_line_1,
+        }),
       };
       console.log('Inserting company data:', insertData);
 
@@ -367,6 +373,9 @@ export function AddCompanyDialog({
             receive_bid_notifications: repData.receive_bid_notifications,
             receive_schedule_notifications: repData.receive_schedule_notifications,
             receive_po_notifications: repData.receive_po_notifications,
+            service_areas: normalizeServiceAreas(repData.service_areas).length > 0
+              ? normalizeServiceAreas(repData.service_areas)
+              : company.service_areas,
             company_id: company.id,
             home_builder_id: homeBuilderIdToUse,
           });
@@ -486,7 +495,7 @@ export function AddCompanyDialog({
         setRepresentativeError("Please fill in all required representative fields");
         toast({
           title: "Representative Required",
-          description: "Please fill in First Name, Email, and Title for the representative.",
+          description: "Please fill in First Name, Email, Title, and Service Areas for the representative.",
           variant: "destructive",
         });
         return;
@@ -779,14 +788,17 @@ export function AddCompanyDialog({
                   <TabsContent value="representatives" forceMount className="data-[state=inactive]:hidden space-y-6 mt-6">
                     <div className="space-y-4">
                       <p className="text-sm text-muted-foreground">
-                        Fill in the representative information below. Required fields: First Name, Email, and Title.
+                        Fill in the representative information below. Required fields: First Name, Email, Title, and Service Areas.
                       </p>
 
                       {representativeError && (
                         <p className="text-sm font-medium text-destructive">{representativeError}</p>
                       )}
 
-                      <InlineRepresentativeForm ref={representativeFormRef} />
+                      <InlineRepresentativeForm
+                        ref={representativeFormRef}
+                        companyServiceAreas={companyServiceAreas}
+                      />
                     </div>
                   </TabsContent>
                 )}

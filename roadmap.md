@@ -35,4 +35,5 @@
 - [ ] Green Landscaping MSG527 — how/when was it actually paid?
 - [ ] Airtron at 1 East Custis — resend HVAC package invite or upload proposal
 - [x] Hide jobs from employees turned off in Employee Access (server-side block + menu fail-closed); signed-in check as Steven unavailable
-- [ ] Journal Entry Memorize button (paused; resume next)
+- [ ] Journal Entry Memorize button (paused)
+- [x] Representative service areas: editable company-area defaults on Add Company, explicit saving, and all 38 blank existing representatives backfilled; schedule notification and region filters still apply
