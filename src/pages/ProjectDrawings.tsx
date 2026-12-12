@@ -19,6 +19,7 @@ import { useDropzone } from "react-dropzone";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
@@ -339,6 +340,34 @@ export default function ProjectDrawings() {
     } finally { setDownloading(false); }
   };
 
+  const [renameSheet, setRenameSheet] = useState<Sheet | null>(null);
+  const [renameTitle, setRenameTitle] = useState("");
+  const [bulkDelete, setBulkDelete] = useState<Sheet[] | null>(null);
+  const shareSelected = async (list: Sheet[]) => {
+    const picks = list.filter((x) => selected.has(x.id));
+    const lines = picks.map((sh) => { const c = currentOf(sh); return c ? (picks.length === 1 ? publicUrl(c.file_path) : `${sh.sheet_number}${sh.title ? ` - ${sh.title}` : ""}: ${publicUrl(c.file_path)}`) : null; }).filter(Boolean);
+    await navigator.clipboard.writeText(lines.join("\n"));
+    toast({ title: picks.length === 1 ? "Link copied" : `${lines.length} links copied`, description: "Paste it into an email or message to share." });
+  };
+  const saveRename = async () => {
+    const sh = renameSheet; if (!sh) return;
+    const { error } = await db.from("drawing_sheets").update({ title: renameTitle.trim() || null }).eq("id", sh.id);
+    if (error) { toast({ title: "Rename failed", description: error.message, variant: "destructive" }); return; }
+    setRenameSheet(null);
+    qc.invalidateQueries({ queryKey: ["drawings", projectId] });
+  };
+  const deleteSheets = async (list: Sheet[]) => {
+    const ids = list.map((x) => x.id);
+    const paths = ids.flatMap((id) => versionsOf(id).flatMap((v) => [v.file_path, v.image_path])).filter(Boolean) as string[];
+    const { error: e1 } = await db.from("drawing_sheet_versions").delete().in("sheet_id", ids);
+    const { error: e2 } = e1 ? { error: e1 } : await db.from("drawing_sheets").delete().in("id", ids);
+    if (e2) { toast({ title: "Delete failed", description: e2.message, variant: "destructive" }); return; }
+    if (paths.length) await supabase.storage.from(BUCKET).remove(paths);
+    setSelected(new Set());
+    toast({ title: `Deleted ${ids.length} drawing${ids.length === 1 ? "" : "s"}` });
+    qc.invalidateQueries({ queryKey: ["drawings", projectId] });
+  };
+
   const shown = viewVersion ?? (openSheet ? currentOf(openSheet) : undefined);
   const viewerSheets = disciplineGroups.find((g) => g.discipline === activeDiscipline)?.sheets ?? [];
   const viewerIndex = openSheet ? viewerSheets.findIndex((s) => s.id === openSheet.id) : -1;
@@ -417,8 +446,19 @@ export default function ProjectDrawings() {
                           </label>
                           {n > 0 && <>
                             <span className="text-muted-foreground">{n} selected · Shift-click to select a range</span>
-                            <Button variant="outline" size="sm" disabled={downloading} onClick={() => downloadSelected(group.sheets)}>{downloading && <Loader2 className="h-4 w-4 mr-1 animate-spin" />}Download</Button>
-                            <Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>Clear</Button>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button variant="outline" size="sm" disabled={downloading}>{downloading && <Loader2 className="h-4 w-4 mr-1 animate-spin" />}Actions<ChevronDown className="h-4 w-4 ml-1" /></Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="start">
+                                <DropdownMenuItem onClick={() => downloadSelected(group.sheets)}>Download</DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => shareSelected(group.sheets)}>Share</DropdownMenuItem>
+                                {n === 1 && <DropdownMenuItem onClick={() => { const sh = group.sheets.find((x) => selected.has(x.id))!; setRenameSheet(sh); setRenameTitle(sh.title ?? ""); }}>Rename</DropdownMenuItem>}
+                                <DropdownMenuItem onClick={() => setSelected(new Set())}>Clear</DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem className="text-destructive" onClick={() => setBulkDelete(group.sheets.filter((x) => selected.has(x.id)))}>Delete</DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                           </>}
                         </div>); })()}
                       <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
@@ -549,6 +589,23 @@ export default function ProjectDrawings() {
         </DialogContent>
       </Dialog>
 
+      <DeleteConfirmationDialog
+        open={!!bulkDelete}
+        onOpenChange={(o) => { if (!o) setBulkDelete(null); }}
+        title={bulkDelete?.length === 1 ? "Delete this drawing?" : `Delete ${bulkDelete?.length ?? 0} drawings?`}
+        description="Every version of the selected drawings will be deleted. This can't be undone."
+        onConfirm={async () => { const l = bulkDelete; setBulkDelete(null); if (l) await deleteSheets(l); }}
+      />
+      <Dialog open={!!renameSheet} onOpenChange={(o) => { if (!o) setRenameSheet(null); }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Rename sheet {renameSheet?.sheet_number}</DialogTitle></DialogHeader>
+          <Input aria-label="Sheet title" value={renameTitle} onChange={(e) => setRenameTitle(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") saveRename(); }} />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRenameSheet(null)}>Cancel</Button>
+            <Button onClick={saveRename}>Rename</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <DeleteConfirmationDialog
         open={!!pendingDelete}
         onOpenChange={(o) => { if (!o) setPendingDelete(null); }}
