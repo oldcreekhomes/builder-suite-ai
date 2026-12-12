@@ -1,6 +1,6 @@
 import { UserInitialsBadge } from "@/components/ui-shared/UserInitialsBadge";
 import { isLateBill, todayLocalStr } from "@/lib/billIssues";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CostCodeLabel } from "./CostCodeLabel";
 import { ApproverCell, PaidResponsibleCell, responsibleRoleFor, type ApproverUsers } from "./ApproverCell";
 import { billApproverId } from "@/lib/billApprover";
@@ -29,7 +29,8 @@ import {
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TableRowActions } from "@/components/ui/table-row-actions";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { BillMentionTextarea } from "./BillMentionTextarea";
+import { useSearchParams } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { useBills } from "@/hooks/useBills";
@@ -188,7 +189,12 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
     billInfo: undefined,
     initialNotes: '',
   });
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedBillId = searchParams.get('billId');
   const [editingBillId, setEditingBillId] = useState<string | null>(null);
+  useEffect(() => {
+    if (linkedBillId && /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(linkedBillId)) setEditingBillId(linkedBillId);
+  }, [linkedBillId]);
   const [expandedPayments, setExpandedPayments] = useState<Set<string>>(new Set());
   
   const [poDialogState, setPoDialogState] = useState<{
@@ -255,7 +261,7 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
   });
 
   const handleSaveNotes = (newNote: string) => {
-    updateNotesMutation.mutate({ 
+    return updateNotesMutation.mutateAsync({ 
       billId: notesDialog.billId, 
       newNote, 
       existingNotes: notesDialog.initialNotes 
@@ -2290,7 +2296,8 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
                   : <>Rejection Notes <span className="text-destructive">*</span></>
               }
             </label>
-            <Textarea
+            <BillMentionTextarea
+              billId={confirmDialog.billId}
               id="approval-notes"
               placeholder={confirmDialog.action === 'approve'
                 ? "Add any notes about this approval..."
@@ -2377,6 +2384,7 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
         onOpenChange={(open) => {
           if (!open) {
             setEditingBillId(null);
+            setSearchParams(previous => { const next = new URLSearchParams(previous); next.delete('billId'); return next; }, { replace: true });
           }
         }}
         billId={editingBillId || ''}

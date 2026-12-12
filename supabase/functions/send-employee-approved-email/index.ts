@@ -1,6 +1,6 @@
 
 const serve = (handler: (req: Request) => Response | Promise<Response>) => Deno.serve(handler);
-import { Resend } from "npm:resend@4";
+import { Resend } from "../_shared/resend.ts";
 
 const resend = new Resend(Deno.env.get("RESEND_API_KEY"));
 

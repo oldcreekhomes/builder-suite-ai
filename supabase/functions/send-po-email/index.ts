@@ -3,6 +3,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2.120.0/cors';
 import { z } from 'npm:zod@3';
 import { PDFDocument, rgb, StandardFonts, degrees } from 'npm:pdf-lib@1.17.1';
+import { sendResendEmail as sendLinkedEmail } from "../_shared/resend.ts";
 import { resolveNotificationContacts } from "../_shared/notification-recipients.ts";
 
 console.log('🔧 PO Email Edge function starting...');
@@ -30,29 +31,7 @@ const sendResendEmail = async ({
     throw new Error('RESEND_API_KEY is not configured');
   }
 
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${resendApiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ from, to, cc, subject, html }),
-  });
-
-  const responseText = await response.text();
-  let responseBody: any = responseText;
-  try {
-    responseBody = responseText ? JSON.parse(responseText) : {};
-  } catch (_err) {
-    // Keep raw provider text for logging/debugging.
-  }
-
-  if (!response.ok) {
-    console.error(`❌ Resend API failed [${response.status}]:`, responseBody);
-    throw new Error(`Resend API failed with status ${response.status}`);
-  }
-
-  return responseBody;
+  return await sendLinkedEmail({ from, to, cc, subject, html });
 };
 
 // Initialize Supabase client

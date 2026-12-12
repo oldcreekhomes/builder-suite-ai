@@ -47,6 +47,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { BillMentionTextarea } from "./BillMentionTextarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { fixSplitLineAmounts, groupBillLines, rowTotal, sumDisplayedTotal, roundCents, type DisplayGroup } from "@/lib/billLineMath";
 import { toDateLocal, normalizeToYMD } from "@/utils/dateOnly";
@@ -1363,7 +1364,8 @@ export function EditBillDialog({ open, onOpenChange, billId }: EditBillDialogPro
             
             <div className="space-y-2">
               <Label htmlFor="response-note">Response Note *</Label>
-              <Textarea
+              <BillMentionTextarea
+                billId={billId}
                 id="response-note"
                 placeholder="Explain what you fixed or changed..."
                 value={responseNote}

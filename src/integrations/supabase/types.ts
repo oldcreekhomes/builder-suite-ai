@@ -938,6 +938,73 @@ export type Database = {
           },
         ]
       }
+      bill_note_mentions: {
+        Row: {
+          bill_id: string
+          claimed_at: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          note_block: string
+          note_text: string
+          notification_error: string | null
+          notification_sent_at: string | null
+          notification_status: string
+          tagged_name: string
+          tagged_user_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          bill_id: string
+          claimed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          note_block: string
+          note_text: string
+          notification_error?: string | null
+          notification_sent_at?: string | null
+          notification_status?: string
+          tagged_name: string
+          tagged_user_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          bill_id?: string
+          claimed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          note_block?: string
+          note_text?: string
+          notification_error?: string | null
+          notification_sent_at?: string | null
+          notification_status?: string
+          tagged_name?: string
+          tagged_user_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bill_note_mentions_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "bills"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bill_note_mentions_tagged_user_id_fkey"
+            columns: ["tagged_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bill_payment_allocations: {
         Row: {
           amount_allocated: number
@@ -7106,6 +7173,7 @@ export type Database = {
           reason: string
         }[]
       }
+      claim_bill_note_mention: { Args: { _id: string }; Returns: boolean }
       create_project_task:
         | {
             Args: {

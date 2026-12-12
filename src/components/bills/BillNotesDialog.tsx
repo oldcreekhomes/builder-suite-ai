@@ -7,7 +7,9 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { BillMentionTextarea } from "./BillMentionTextarea";
+import { BillMentionHistory } from "./BillMentionHistory";
+import { toast } from "@/hooks/use-toast";
 import { StickyNote, User, Calendar } from "lucide-react";
 import { parseBillNotes } from "@/lib/billNoteUtils";
 import { supabase } from "@/integrations/supabase/client";
@@ -20,7 +22,7 @@ interface BillNotesDialogProps {
     amount: number;
   };
   initialValue: string;
-  onSave: (notes: string) => void;
+  onSave: (notes: string) => void | Promise<unknown>;
   billId?: string;
 }
 
@@ -33,6 +35,7 @@ export function BillNotesDialog({
   billId,
 }: BillNotesDialogProps) {
   const [newNote, setNewNote] = useState("");
+  const [saving, setSaving] = useState(false);
   const [legacyUserName, setLegacyUserName] = useState<string>("");
   const [legacyDate, setLegacyDate] = useState<string>("");
 
@@ -104,10 +107,15 @@ export function BillNotesDialog({
     };
   }, [open, billId]);
 
-  const handleSave = () => {
-    onSave(newNote);
-    setNewNote("");
-    onOpenChange(false);
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      await onSave(newNote);
+      setNewNote("");
+      onOpenChange(false);
+    } catch {
+      toast({ title: "Note not saved", description: "Your text is still here. Please try again.", variant: "destructive" });
+    } finally { setSaving(false); }
   };
 
   const handleCancel = () => {
@@ -135,13 +143,17 @@ export function BillNotesDialog({
           {/* New note input */}
           <div>
             <label className="text-sm font-medium mb-2 block">Add a note</label>
-            <Textarea
+            <BillMentionTextarea
+              billId={billId}
+              aria-label="Add a note"
               placeholder="Type your note here..."
               value={newNote}
               onChange={(e) => setNewNote(e.target.value)}
               className="min-h-[80px] resize-none border border-foreground focus-visible:border-foreground focus-visible:ring-0 focus-visible:ring-offset-0"
             />
           </div>
+
+          <BillMentionHistory billId={billId} open={open} />
 
           {/* Existing notes (structured display) */}
           {parsedNotes.length > 0 && (
@@ -188,11 +200,11 @@ export function BillNotesDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={handleCancel}>
+          <Button variant="outline" onClick={handleCancel} disabled={saving}>
             Cancel
           </Button>
-          <Button onClick={handleSave} disabled={!newNote.trim()}>
-            Save
+          <Button onClick={handleSave} disabled={saving || !newNote.trim()}>
+            {saving ? "Saving…" : "Save"}
           </Button>
         </DialogFooter>
       </DialogContent>

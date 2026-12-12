@@ -1,5 +1,5 @@
 const serve = (handler: (req: Request) => Response | Promise<Response>) => Deno.serve(handler);
-import { Resend } from "npm:resend@4.0.0";
+import { Resend } from "../_shared/resend.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { resolveNotificationContacts } from "../_shared/notification-recipients.ts";
 
