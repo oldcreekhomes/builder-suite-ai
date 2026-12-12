@@ -448,8 +448,8 @@ export default function ProjectDrawings() {
 
       <Dialog open={reviewOpen} onOpenChange={(o) => { if (!o && !saving) cancelReview(); }}>
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>Review sheets before saving</DialogTitle></DialogHeader>
           {mlBusy ? <div className="rounded-md border bg-muted/30"><MlProcessingMessage text={mlText} detail={mlDetail} className="py-6" /></div> : (<>
+          <DialogHeader><DialogTitle>Review sheets before saving</DialogTitle></DialogHeader>
           <div className="flex items-center gap-2">
             <span className="text-sm whitespace-nowrap">Set name</span>
             <Input value={setName} onChange={(e) => setSetName(e.target.value)} />
