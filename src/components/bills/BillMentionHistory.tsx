@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { User, Calendar } from 'lucide-react';
+import { format } from 'date-fns';
 import { toast } from '@/hooks/use-toast';
 export function BillMentionHistory({ billId, open }: { billId?: string; open: boolean }) {
   const queryClient = useQueryClient();
@@ -32,11 +33,19 @@ export function BillMentionHistory({ billId, open }: { billId?: string; open: bo
   if (isLoading) return <p className="text-sm text-muted-foreground">Loading notifications…</p>;
   if (isError) return <p className="text-sm text-destructive">Could not load notification history.</p>;
   if (!data.length) return null;
-  return <section className="space-y-2" aria-label="Notification history"><h3 className="text-sm font-medium">Notification history</h3>{data.map(m => <div key={m.id} className="rounded-md border p-3 text-sm space-y-1">
-    <div className="flex items-center justify-between gap-2"><Badge variant="secondary">@{m.tagged_name}</Badge><span>{m.notification_sent_at ? 'Email sent' : m.notification_status === 'failed' ? 'Email not sent' : 'Sending email…'}</span></div>
-    <p className="text-muted-foreground">Tagged by {`${m.author?.first_name || ''} ${m.author?.last_name || ''}`.trim() || 'Team member'} · {new Date(m.created_at).toLocaleString()}</p>
-    <p className="whitespace-pre-wrap">{m.note_text}</p>
-    {m.notification_sent_at && <p className="text-xs text-muted-foreground">Email accepted {new Date(m.notification_sent_at).toLocaleString()}</p>}
-    {!m.notification_sent_at && <Button variant="outline" size="sm" disabled={retry.isPending} onClick={() => retry.mutate(m.id)}>Retry notification</Button>}
-  </div>)}</section>;
+  return <div aria-label="Notification history">
+    <label className="text-sm font-medium mb-2 block text-muted-foreground">Notification history</label>
+    <div className="space-y-2">{data.map(m => {
+      const author = `${m.author?.first_name || ''} ${m.author?.last_name || ''}`.trim() || 'Team member';
+      const status = m.notification_sent_at ? 'Email sent' : m.notification_status === 'failed' ? 'Email not sent' : 'Sending email…';
+      return <div key={m.id} className="bg-muted/50 rounded-md p-3 text-sm border border-border/50">
+        <div className="flex items-center justify-between mb-1.5">
+          <div className="flex items-center gap-1.5 text-muted-foreground"><User className="h-3 w-3" /><span className="font-medium">{author}</span></div>
+          <div className="flex items-center gap-1 text-xs text-muted-foreground"><Calendar className="h-3 w-3" /><span>{format(new Date(m.created_at), 'MM/dd/yyyy')} · {status}</span></div>
+        </div>
+        <p className="whitespace-pre-wrap">{m.note_text}</p>
+        {!m.notification_sent_at && m.notification_status === 'failed' && <Button variant="outline" size="sm" className="mt-2" disabled={retry.isPending} onClick={() => retry.mutate(m.id)}>Retry notification</Button>}
+      </div>;
+    })}</div>
+  </div>;
 }
