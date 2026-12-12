@@ -717,6 +717,8 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
       });
     }
 
+    if (linkedBillId && filtered) return filtered.filter(bill => bill.id === linkedBillId);
+
     if (!searchQuery?.trim()) return filtered;
 
     const query = searchQuery.toLowerCase();
@@ -738,7 +740,7 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
 
       return false;
     });
-  }, [sortedBills, searchQuery, dueDateFilter, filterDate, lateFilter]);
+  }, [sortedBills, searchQuery, dueDateFilter, filterDate, lateFilter, linkedBillId]);
 
   const handleActionChange = (billId: string, action: string) => {
     if (action === 'edit') {
@@ -1508,6 +1510,12 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
   return (
     <>
       <div className="flex flex-col min-w-0">
+        {linkedBillId && (
+          <div className="mb-4 p-3 border rounded-lg bg-muted/50 flex items-center justify-between text-sm">
+            <span>Showing only the bill from your notification.</span>
+            <Button variant="outline" size="sm" onClick={() => setSearchParams(previous => { const next = new URLSearchParams(previous); next.delete('billId'); return next; }, { replace: true })}>Show all bills</Button>
+          </div>
+        )}
         {/* Batch payment toolbar (Approved tab only) */}
         {enableBatchPayment && selectedBillIds.size > 0 && (
           <div className="mb-4 p-3 border rounded-lg bg-muted/50 flex items-center justify-between">
@@ -2384,7 +2392,6 @@ export function BillsApprovalTable({ status, projectId, projectIds, showProjectC
         onOpenChange={(open) => {
           if (!open) {
             setEditingBillId(null);
-            setSearchParams(previous => { const next = new URLSearchParams(previous); next.delete('billId'); return next; }, { replace: true });
           }
         }}
         billId={editingBillId || ''}

@@ -5,7 +5,7 @@ function fmtDate(d?: string | null) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || '');
   return m ? `${m[2]}/${m[3]}/${m[1]}` : '—';
 }
-export function billMentionEmail(details: { sender: string; recipient: string; vendor: string; reference: string; project: string; amount: number; status: string; note: string; url: string; costCodes?: string[]; billDate?: string | null; dueDate?: string | null; files?: string[] }) {
+export function billMentionEmail(details: { sender: string; recipient: string; vendor: string; reference: string; project: string; amount: number; status: string; note: string; url: string; costCodes?: string[]; billDate?: string | null; dueDate?: string | null; files?: { name: string; url?: string | null }[] }) {
   const e = escapeHtml;
   const font = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif";
   const amount = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(details.amount);
@@ -13,6 +13,9 @@ export function billMentionEmail(details: { sender: string; recipient: string; v
     <td width="100" valign="top" style="padding:8px 12px 8px 0;font-size:14px;font-weight:600;color:#000000;font-family:${font};">${e(label)}</td>
     <td valign="top" style="padding:8px 0;font-size:14px;color:#000000;font-family:${font};overflow-wrap:anywhere;">${e(value)}</td>
   </tr>`;
+  const filesHtml = details.files?.length ? details.files.map(f => f.url
+    ? `<a href="${e(f.url)}" title="${e(f.name)}" style="display:inline-block;margin:0 8px 6px 0;color:#000000;text-decoration:none;font-size:14px;"><span style="font-size:20px;vertical-align:middle;">&#128196;</span> <span style="text-decoration:underline;vertical-align:middle;">${e(f.name)}</span></a>`
+    : `<span style="display:inline-block;margin:0 8px 6px 0;">&#128196; ${e(f.name)}</span>`).join('<br>') : '—';
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -30,10 +33,10 @@ export function billMentionEmail(details: { sender: string; recipient: string; v
           <p style="color:#cccccc;font-size:16px;margin:0;line-height:1.4;font-family:${font};">${e(details.project || 'Company-wide')}</p>
         </td></tr>
         <tr><td style="padding:30px;">
-          <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:0 0 30px;border-collapse:collapse;">
-            <tr><td style="background-color:#f8f8f8;padding:25px;">
-              <p style="color:#666666;font-size:16px;margin:0;line-height:1.5;font-family:${font};"><strong>${e(details.sender)}</strong> mentioned you in an internal bill note.</p>
-            </td></tr>
+          <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:0 0 30px;border-collapse:collapse;border:1px solid #e5e5e5;">
+            <tr><td style="background-color:#000000;color:#ffffff;padding:15px 20px;font-size:16px;font-weight:600;font-family:${font};">Internal Note</td></tr>
+            <tr><td style="padding:20px 20px 0;color:#666666;font-size:14px;font-family:${font};">From: <strong style="color:#000000;">${e(details.sender)}</strong></td></tr>
+            <tr><td style="padding:10px 20px 20px;color:#000000;font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;font-family:${font};">${e(details.note)}</td></tr>
           </table>
           <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:0 0 30px;border-collapse:collapse;border:1px solid #e5e5e5;">
             <tr><td style="background-color:#000000;color:#ffffff;padding:15px 20px;font-size:16px;font-weight:600;font-family:${font};">Bill Details</td></tr>
@@ -45,13 +48,12 @@ export function billMentionEmail(details: { sender: string; recipient: string; v
                 ${detailRow('Due Date:', fmtDate(details.dueDate))}
                 ${detailRow('Amount:', amount)}
                 ${detailRow('Reference:', details.reference || '—')}
-                ${detailRow('Files:', details.files?.length ? details.files.join(', ') : '—')}
+                <tr>
+                  <td width="100" valign="top" style="padding:8px 12px 8px 0;font-size:14px;font-weight:600;color:#000000;font-family:${font};">Files:</td>
+                  <td valign="top" style="padding:8px 0;font-size:14px;color:#000000;font-family:${font};overflow-wrap:anywhere;">${filesHtml}</td>
+                </tr>
               </table>
             </td></tr>
-          </table>
-          <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:0 0 30px;border-collapse:collapse;border:1px solid #e5e5e5;">
-            <tr><td style="background-color:#000000;color:#ffffff;padding:15px 20px;font-size:16px;font-weight:600;font-family:${font};">Internal Note</td></tr>
-            <tr><td style="padding:20px;color:#000000;font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;font-family:${font};">${e(details.note)}</td></tr>
           </table>
           <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="border-collapse:separate;">
             <tr><td align="center" bgcolor="#000000" style="background-color:#000000;border-radius:4px;">
