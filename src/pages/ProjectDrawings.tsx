@@ -14,9 +14,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MlProcessingMessage } from "@/components/ui/ml-processing-message";
 import { DeleteConfirmationDialog } from "@/components/ui/delete-confirmation-dialog";
-import { Upload, X, Loader2, Trash2, ExternalLink, FileText, FolderOpen } from "lucide-react";
+import { Upload, X, Loader2, Trash2, ExternalLink, FileText, FolderOpen, ChevronLeft, ChevronRight, ChevronDown } from "lucide-react";
 import { useDropzone } from "react-dropzone";
 import { Card } from "@/components/ui/card";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
@@ -294,6 +295,22 @@ export default function ProjectDrawings() {
   });
 
   const shown = viewVersion ?? (openSheet ? currentOf(openSheet) : undefined);
+  const viewerSheets = disciplineGroups.find((g) => g.discipline === activeDiscipline)?.sheets ?? [];
+  const viewerIndex = openSheet ? viewerSheets.findIndex((s) => s.id === openSheet.id) : -1;
+  const goToSheet = (step: number) => {
+    const next = viewerSheets[viewerIndex + step];
+    if (next) { setOpenSheet(next); setViewVersion(null); }
+  };
+  useEffect(() => {
+    if (!openSheet) return;
+    const h = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.closest("input,textarea")) return;
+      if (e.key === "ArrowLeft") goToSheet(-1);
+      if (e.key === "ArrowRight") goToSheet(1);
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  });
 
   return (
     <SidebarProvider>
@@ -418,30 +435,40 @@ export default function ProjectDrawings() {
       <Dialog open={!!openSheet} onOpenChange={(o) => { if (!o) { setOpenSheet(null); setViewVersion(null); } }}>
         <DialogContent className="max-w-none w-screen h-screen sm:rounded-none flex flex-col p-4 gap-3">
           {openSheet && (<>
-            <DialogHeader className="flex-row items-center justify-between space-y-0">
-              <DialogTitle>{openSheet.sheet_number} {openSheet.title ? `- ${openSheet.title}` : ""}</DialogTitle>
-              <Button variant="ghost" size="icon" aria-label="Close" onClick={() => { setOpenSheet(null); setViewVersion(null); }}><X className="h-5 w-5" /></Button>
-            </DialogHeader>
-            <div className="grid grid-cols-[1fr_260px] gap-4 flex-1 min-h-0">
-              <div className="bg-muted rounded min-h-0 h-full">
-                {shown?.image_path && <ZoomableImage src={publicUrl(shown.image_path)} pdfUrl={shown.file_path ? publicUrl(shown.file_path) : undefined} />}
-              </div>
-              <div className="space-y-2 overflow-y-auto min-h-0">
-                <h4 className="text-sm font-semibold">Version history</h4>
-                {versionsOf(openSheet.id).map((v) => (
-                  <div key={v.id} className={`border rounded p-2 text-xs cursor-pointer ${shown?.id === v.id ? "border-foreground" : ""}`} onClick={() => setViewVersion(v)}>
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium">Version {v.version_number}{v.version_number === openSheet.current_version ? " (current)" : ""}</span>
-                      <div className="flex gap-1">
-                        <a href={publicUrl(v.file_path)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} title="Open PDF"><ExternalLink className="h-3.5 w-3.5" /></a>
-                        <button onClick={(e) => { e.stopPropagation(); setPendingDelete(v); }} title="Delete version"><Trash2 className="h-3.5 w-3.5 text-destructive" /></button>
+            <DialogHeader className="flex-row items-center justify-between gap-3 space-y-0">
+              <DialogTitle className="truncate">
+                {viewerIndex >= 0 && `Sheet ${viewerIndex + 1} of ${viewerSheets.length} · `}{openSheet.sheet_number}{openSheet.title ? ` · ${openSheet.title}` : ""}
+              </DialogTitle>
+              <div className="flex items-center gap-2 shrink-0">
+                <Button variant="outline" size="icon" aria-label="Previous sheet" disabled={viewerIndex <= 0} onClick={() => goToSheet(-1)}><ChevronLeft className="h-4 w-4" /></Button>
+                <Button variant="outline" size="icon" aria-label="Next sheet" disabled={viewerIndex < 0 || viewerIndex >= viewerSheets.length - 1} onClick={() => goToSheet(1)}><ChevronRight className="h-4 w-4" /></Button>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline">V{shown?.version_number ?? openSheet.current_version}{shown?.version_number === openSheet.current_version ? " (current)" : ""}<ChevronDown className="h-4 w-4 ml-1" /></Button>
+                  </PopoverTrigger>
+                  <PopoverContent align="end" className="w-72 space-y-2 max-h-[60vh] overflow-y-auto">
+                    <h4 className="text-sm font-semibold">Version history</h4>
+                    {versionsOf(openSheet.id).map((v) => (
+                      <div key={v.id} className={`border rounded p-2 text-xs cursor-pointer ${shown?.id === v.id ? "border-foreground" : ""}`} onClick={() => setViewVersion(v)}>
+                        <div className="flex items-center justify-between">
+                          <span className="font-medium">Version {v.version_number}{v.version_number === openSheet.current_version ? " (current)" : ""}</span>
+                          <div className="flex gap-1">
+                            <a href={publicUrl(v.file_path)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} title="Open PDF"><ExternalLink className="h-3.5 w-3.5" /></a>
+                            <button onClick={(e) => { e.stopPropagation(); setPendingDelete(v); }} title="Delete version"><Trash2 className="h-3.5 w-3.5 text-destructive" /></button>
+                          </div>
+                        </div>
+                        <div className="text-muted-foreground">{format(new Date(v.uploaded_at), "MM/dd/yyyy")}</div>
+                        {v.set_name && <div className="text-muted-foreground truncate" title={v.set_name}>{v.set_name}</div>}
                       </div>
-                    </div>
-                    <div className="text-muted-foreground">{format(new Date(v.uploaded_at), "MM/dd/yyyy")}</div>
-                    {v.set_name && <div className="text-muted-foreground truncate" title={v.set_name}>{v.set_name}</div>}
-                  </div>
-                ))}
+                    ))}
+                  </PopoverContent>
+                </Popover>
+                {shown?.file_path && <Button variant="outline" size="icon" asChild><a href={publicUrl(shown.file_path)} target="_blank" rel="noreferrer" aria-label="Open PDF"><ExternalLink className="h-4 w-4" /></a></Button>}
+                <Button variant="ghost" size="icon" aria-label="Close" onClick={() => { setOpenSheet(null); setViewVersion(null); }}><X className="h-5 w-5" /></Button>
               </div>
+            </DialogHeader>
+            <div className="bg-muted rounded flex-1 min-h-0">
+              {shown?.image_path && <ZoomableImage src={publicUrl(shown.image_path)} pdfUrl={shown.file_path ? publicUrl(shown.file_path) : undefined} />}
             </div>
           </>)}
         </DialogContent>
