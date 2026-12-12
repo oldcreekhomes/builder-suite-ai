@@ -3,7 +3,66 @@ export function escapeHtml(value: unknown): string {
 }
 export function billMentionEmail(details: { sender: string; recipient: string; vendor: string; reference: string; project: string; amount: number; status: string; note: string; url: string }) {
   const e = escapeHtml;
-  return `<div style="font-family:Arial,sans-serif;max-width:600px;color:#111"><h2>BuilderSuite ML</h2><p>${e(details.recipient)},</p><p><strong>${e(details.sender)}</strong> mentioned you in an internal bill note.</p><p><strong>Vendor:</strong> ${e(details.vendor)}<br><strong>Invoice:</strong> ${e(details.reference || '—')}<br><strong>Job:</strong> ${e(details.project || 'Company-wide')}<br><strong>Amount:</strong> ${e(new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2}).format(details.amount))}<br><strong>Status:</strong> ${e(details.status)}</p><blockquote style="border-left:3px solid #999;padding:12px;white-space:pre-wrap">${e(details.note)}</blockquote><p><a href="${e(details.url)}" style="display:inline-block;background:#111;color:white;padding:12px 20px;text-decoration:none;border-radius:6px">Open Bill in BuilderSuite</a></p><p style="font-size:12px;color:#666">Sign in with your BuilderSuite account to view the bill.</p></div>`;
+  const font = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif";
+  const amount = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(details.amount);
+  const detailRow = (label: string, value: string) => `<tr>
+    <td width="100" valign="top" style="padding:8px 12px 8px 0;font-size:14px;font-weight:600;color:#000000;font-family:${font};">${e(label)}</td>
+    <td valign="top" style="padding:8px 0;font-size:14px;color:#000000;font-family:${font};overflow-wrap:anywhere;">${e(value)}</td>
+  </tr>`;
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <title>Bill Note Notification · BuilderSuite ML</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f5f5f5;font-family:${font};-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
+  <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="width:100%;background-color:#f5f5f5;">
+    <tr><td align="center" valign="top" style="padding:40px 20px;">
+      <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="600" style="width:100%;max-width:600px;background-color:#ffffff;margin:0 auto;border-collapse:collapse;">
+        <tr><td align="center" style="padding:40px 30px;background-color:#000000;">
+          <h1 style="color:#ffffff;font-size:28px;font-weight:700;margin:0 0 10px;line-height:1.2;font-family:${font};">Bill Note Notification</h1>
+          <p style="color:#cccccc;font-size:16px;margin:0;line-height:1.4;font-family:${font};">${e(details.project || 'Company-wide')}</p>
+        </td></tr>
+        <tr><td style="padding:30px;">
+          <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:0 0 30px;border-collapse:collapse;">
+            <tr><td style="background-color:#f8f8f8;padding:25px;">
+              <h2 style="color:#000000;font-size:20px;font-weight:600;margin:0 0 15px;line-height:1.3;font-family:${font};">${e(details.recipient)},</h2>
+              <p style="color:#666666;font-size:16px;margin:0;line-height:1.5;font-family:${font};"><strong>${e(details.sender)}</strong> mentioned you in an internal bill note.</p>
+            </td></tr>
+          </table>
+          <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:0 0 30px;border-collapse:collapse;border:1px solid #e5e5e5;">
+            <tr><td style="background-color:#000000;color:#ffffff;padding:15px 20px;font-size:16px;font-weight:600;font-family:${font};">Bill Details</td></tr>
+            <tr><td style="padding:20px;">
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="border-collapse:collapse;">
+                ${detailRow('Vendor:', details.vendor)}
+                ${detailRow('Invoice:', details.reference || '—')}
+                ${detailRow('Job:', details.project || 'Company-wide')}
+                ${detailRow('Amount:', amount)}
+                ${detailRow('Status:', details.status)}
+              </table>
+            </td></tr>
+          </table>
+          <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:0 0 30px;border-collapse:collapse;border:1px solid #e5e5e5;">
+            <tr><td style="background-color:#000000;color:#ffffff;padding:15px 20px;font-size:16px;font-weight:600;font-family:${font};">Internal Note</td></tr>
+            <tr><td style="padding:20px;color:#000000;font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;font-family:${font};">${e(details.note)}</td></tr>
+          </table>
+          <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="border-collapse:separate;">
+            <tr><td align="center" bgcolor="#000000" style="background-color:#000000;border-radius:4px;">
+              <a href="${e(details.url)}" style="display:inline-block;padding:14px 24px;color:#ffffff !important;text-decoration:none;font-size:14px;font-weight:600;font-family:${font};">Open Bill in BuilderSuite</a>
+            </td></tr>
+          </table>
+          <p style="font-size:12px;color:#666666;margin:15px 0 0;line-height:1.5;font-family:${font};">Sign in with your BuilderSuite account to view the bill.</p>
+        </td></tr>
+        <tr><td align="center" style="padding:25px 30px;border-top:1px solid #e5e5e5;background-color:#f8f8f8;">
+          <a href="https://www.buildersuiteml.com" style="color:#000000;font-size:12px;line-height:1.4;font-family:${font};text-decoration:none;">www.buildersuiteml.com</a>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
 }
 export function mentionBillUrl(bill: { id: string; project_id?: string | null; status: string; rejected_at?: string | null }) {
   const tab = bill.rejected_at && bill.status === 'draft' ? 'rejected' : bill.status === 'draft' ? 'review' : bill.status === 'paid' ? 'pay' : 'approve';
