@@ -1,10 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
-import { User, Calendar } from 'lucide-react';
-import { format } from 'date-fns';
 import { toast } from '@/hooks/use-toast';
-export function BillMentionHistory({ billId, open }: { billId?: string; open: boolean }) {
+export function useBillMentionHistory(billId: string | undefined, open: boolean) {
   const queryClient = useQueryClient();
   const key = ['bill-mention-history', billId];
   const { data = [], isLoading, isError } = useQuery({
@@ -29,23 +27,17 @@ export function BillMentionHistory({ billId, open }: { billId?: string; open: bo
     onSuccess: () => queryClient.invalidateQueries({ queryKey: key }),
     onError: () => { queryClient.invalidateQueries({ queryKey: key }); toast({ title: 'Notification not sent', description: 'Your note is saved. Check the notification history and try again.', variant: 'destructive' }); },
   });
-  if (!billId) return null;
-  if (isLoading) return <p className="text-sm text-muted-foreground">Loading notifications…</p>;
-  if (isError) return <p className="text-sm text-destructive">Could not load notification history.</p>;
-  if (!data.length) return null;
-  return <div aria-label="Notification history">
-    <label className="text-sm font-medium mb-2 block text-muted-foreground">Notification history</label>
-    <div className="space-y-2">{data.map(m => {
-      const author = `${m.author?.first_name || ''} ${m.author?.last_name || ''}`.trim() || 'Team member';
-      const status = m.notification_sent_at ? 'Email sent' : m.notification_status === 'failed' ? 'Email not sent' : 'Sending email…';
-      return <div key={m.id} className="bg-muted/50 rounded-md p-3 text-sm border border-border/50">
-        <div className="flex items-center justify-between mb-1.5">
-          <div className="flex items-center gap-1.5 text-muted-foreground"><User className="h-3 w-3" /><span className="font-medium">{author}</span><span className="text-xs">· {status}</span></div>
-          <div className="flex items-center gap-1 text-xs text-muted-foreground"><Calendar className="h-3 w-3" /><span>{format(new Date(m.created_at), 'MM/dd/yyyy')}</span></div>
-        </div>
-        <p className="whitespace-pre-wrap">{m.note_text}</p>
-        {!m.notification_sent_at && m.notification_status === 'failed' && <Button variant="outline" size="sm" className="mt-2" disabled={retry.isPending} onClick={() => retry.mutate(m.id)}>Retry notification</Button>}
-      </div>;
-    })}</div>
-  </div>;
+  return { mentions: data, isError, retry };
+}
+
+const norm = (t: string) => (t || '').replace(/\s+/g, ' ').trim();
+
+/** Status line for a note: "Email sent" when it tagged someone, else "Internal note". */
+export function NoteMentionStatus({ content, mentions, retry }: { content: string; mentions: any[]; retry: { isPending: boolean; mutate: (id: string) => void } }) {
+  const c = norm(content);
+  const matches = mentions.filter(m => { const n = norm(m.note_text); return n && (c.includes(n) || n.includes(c)); });
+  if (!matches.length) return <span className="text-xs">· Internal note</span>;
+  const failed = matches.filter(m => !m.notification_sent_at && m.notification_status === 'failed');
+  const label = failed.length ? 'Email not sent' : matches.every(m => m.notification_sent_at) ? 'Email sent' : 'Sending email…';
+  return <span className="text-xs">· {label}{failed.length > 0 && <Button variant="link" size="sm" className="h-auto p-0 ml-2" disabled={retry.isPending} onClick={() => failed.forEach(m => retry.mutate(m.id))}>Retry</Button>}</span>;
 }

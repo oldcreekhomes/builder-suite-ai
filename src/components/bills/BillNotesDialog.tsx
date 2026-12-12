@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { BillMentionTextarea } from "./BillMentionTextarea";
-import { BillMentionHistory } from "./BillMentionHistory";
+import { useBillMentionHistory, NoteMentionStatus } from "./BillMentionHistory";
 import { toast } from "@/hooks/use-toast";
 import { StickyNote, User, Calendar } from "lucide-react";
 import { appendBillNote, formatBillNote, parseBillNotes } from "@/lib/billNoteUtils";
@@ -138,6 +138,7 @@ export function BillNotesDialog({
 
   // Parse notes into structured format
   const parsedNotes = parseBillNotes(initialValue);
+  const mentionHistory = useBillMentionHistory(billId, open);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -167,12 +168,10 @@ export function BillNotesDialog({
             />
           </div>
 
-          <BillMentionHistory billId={billId} open={open} />
-
           {/* Existing notes (structured display) */}
           {parsedNotes.length > 0 && (
             <div>
-              <label className="text-sm font-medium mb-2 block text-muted-foreground">Previous notes</label>
+              <label className="text-sm font-medium mb-2 block text-muted-foreground">Note history</label>
               <div className="h-[240px] scrollbar-always-visible pr-1">
                 <div className="space-y-2">
                   {parsedNotes.map((note, index) => {
@@ -191,6 +190,7 @@ export function BillNotesDialog({
                             <span className="font-medium">
                               {displayUser}
                             </span>
+                            <NoteMentionStatus content={note.content} mentions={mentionHistory.mentions} retry={mentionHistory.retry} />
                           </div>
                           {displayDate ? (
                             <div className="flex items-center gap-1 text-xs text-muted-foreground">
