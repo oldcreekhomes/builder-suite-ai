@@ -529,7 +529,7 @@ export default function ProjectDrawings() {
               </div>
             </DialogHeader>
             <div className="bg-muted rounded flex-1 min-h-0">
-              {shown?.image_path && <ZoomableImage src={publicUrl(shown.image_path)} pdfUrl={shown.file_path ? publicUrl(shown.file_path) : undefined} />}
+              {shown?.image_path && <ZoomableImage key={openSheet.id} src={publicUrl(shown.image_path)} pdfUrl={shown.file_path ? publicUrl(shown.file_path) : undefined} />}
             </div>
           </>)}
         </DialogContent>
@@ -566,7 +566,6 @@ function ZoomableImage({ src, pdfUrl }: { src: string; pdfUrl?: string }) {
   const viewRef = useRef(view); viewRef.current = view;
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
   const [dragging, setDragging] = useState(false);
-  useEffect(() => { setView({ z: 1, x: 0, y: 0 }); }, [src]);
   const [sharp, setSharp] = useState<string | null>(null);
   const pageRef = useRef<any>(null);
   const [renderZoom, setRenderZoom] = useState(1);
