@@ -37,3 +37,4 @@
 - [x] Hide jobs from employees turned off in Employee Access (server-side block + menu fail-closed); signed-in check as Steven unavailable
 - [ ] Journal Entry Memorize button (paused)
 - [x] Representative service areas: editable company-area defaults on Add Company, explicit saving, and all 38 blank existing representatives backfilled; schedule notification and region filters still apply
+- [x] Drawings discipline tabs: Civil first, no All tab, counts, automatic routing and editable upload discipline; 11 tests and isolated browser checks passed, including saved override payload

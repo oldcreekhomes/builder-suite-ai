@@ -1,4 +1,4 @@
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PDFDocument } from "pdf-lib";
@@ -17,10 +17,12 @@ import { DeleteConfirmationDialog } from "@/components/ui/delete-confirmation-di
 import { Upload, X, Loader2, Trash2, ExternalLink, FileText, FolderOpen } from "lucide-react";
 import { useDropzone } from "react-dropzone";
 import { Card } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
-import { cleanSheetNumber, sheetKey, disciplineFor, nextVersionFor } from "@/lib/drawingSheets";
+import { cleanSheetNumber, sheetKey, nextVersionFor, DRAWING_DISCIPLINES, orderDrawingDisciplines, resolveDrawingDiscipline } from "@/lib/drawingSheets";
 
 const db = supabase as any;
 const BUCKET = "project-files";
@@ -28,7 +30,7 @@ const publicUrl = (path: string) => supabase.storage.from(BUCKET).getPublicUrl(p
 
 type Sheet = { id: string; sheet_number: string; sheet_key: string; title: string | null; discipline: string | null; current_version: number };
 type Version = { id: string; sheet_id: string; version_number: number; file_path: string; image_path: string | null; set_name: string | null; uploaded_at: string; uploaded_by: string | null };
-type Pending = { pageIndex: number; pdfBytes: Uint8Array; imagePath: string; sheetNumber: string; title: string; reading: boolean };
+type Pending = { pageIndex: number; pdfBytes: Uint8Array; imagePath: string; sheetNumber: string; title: string; discipline: string | null; reading: boolean };
 
 const MAX_PREVIEW_PX = 1600;
 
@@ -67,7 +69,18 @@ export default function ProjectDrawings() {
   const [saving, setSaving] = useState(false);
   const [openSheet, setOpenSheet] = useState<Sheet | null>(null);
   const [viewVersion, setViewVersion] = useState<Version | null>(null);
-  const [search, setSearch] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const search = searchParams.get("q") ?? "";
+  const requestedDiscipline = searchParams.get("discipline");
+
+  const updateSearchParam = (key: string, value: string) => {
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      if (value) next.set(key, value);
+      else next.delete(key);
+      return next;
+    }, { replace: true });
+  };
 
   const { data, isLoading } = useQuery({
     queryKey: ["drawings", projectId],
@@ -87,15 +100,28 @@ export default function ProjectDrawings() {
   const versionsOf = (id: string) => versions.filter((v) => v.sheet_id === id);
   const currentOf = (s: Sheet) => versionsOf(s.id)[0];
 
-  const grouped = useMemo(() => {
-    const q = search.toLowerCase();
-    const list = sheets
-      .filter((s) => !q || s.sheet_number.toLowerCase().includes(q) || (s.title || "").toLowerCase().includes(q))
-      .sort((a, b) => a.sheet_number.localeCompare(b.sheet_number, undefined, { numeric: true }));
-    const g = new Map<string, Sheet[]>();
-    list.forEach((s) => { const d = s.discipline || disciplineFor(s.sheet_number); g.set(d, [...(g.get(d) || []), s]); });
-    return [...g.entries()];
+  const disciplineGroups = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const byDiscipline = new Map<string, { total: number; sheets: Sheet[] }>();
+    [...sheets]
+      .sort((a, b) => a.sheet_number.localeCompare(b.sheet_number, undefined, { numeric: true }))
+      .forEach((sheet) => {
+        const discipline = resolveDrawingDiscipline(sheet.sheet_number, sheet.discipline);
+        const group = byDiscipline.get(discipline) ?? { total: 0, sheets: [] };
+        group.total += 1;
+        if (!q || sheet.sheet_number.toLowerCase().includes(q) || (sheet.title || "").toLowerCase().includes(q)) {
+          group.sheets.push(sheet);
+        }
+        byDiscipline.set(discipline, group);
+      });
+    return orderDrawingDisciplines(byDiscipline.keys()).map((discipline) => ({
+      discipline,
+      ...byDiscipline.get(discipline)!,
+    }));
   }, [sheets, search]);
+  const activeDiscipline = disciplineGroups.some((group) => group.discipline === requestedDiscipline)
+    ? requestedDiscipline!
+    : disciplineGroups[0]?.discipline ?? "";
 
   const [progress, setProgress] = useState("");
   const readingCount = pending.filter((p) => p.reading).length;
@@ -171,7 +197,7 @@ export default function ProjectDrawings() {
                 const imagePath = `drawings/${projectId}/${batch}/${idx}.jpg`;
                 const up = await supabase.storage.from(BUCKET).upload(imagePath, img, { contentType: "image/jpeg" });
                 if (up.error) throw up.error;
-                add({ pageIndex: idx - 1, pdfBytes, imagePath, sheetNumber: "", title: "", reading: true });
+                add({ pageIndex: idx - 1, pdfBytes, imagePath, sheetNumber: "", title: "", discipline: null, reading: true });
               })(), 60000, `${file.name} page ${i + 1}`);
             } catch (e) {
               console.error("Drawing page failed", file.name, "page", i + 1, e);
@@ -190,7 +216,7 @@ export default function ProjectDrawings() {
             const imagePath = `drawings/${projectId}/${batch}/${idx}.${isPng ? "png" : "jpg"}`;
             const up = await supabase.storage.from(BUCKET).upload(imagePath, file, { contentType: file.type || (isPng ? "image/png" : "image/jpeg") });
             if (up.error) throw up.error;
-            add({ pageIndex: idx - 1, pdfBytes, imagePath, sheetNumber: "", title: "", reading: true });
+            add({ pageIndex: idx - 1, pdfBytes, imagePath, sheetNumber: "", title: "", discipline: null, reading: true });
           })(), 60000, file.name);
         }
       } catch (e) {
@@ -230,7 +256,7 @@ export default function ProjectDrawings() {
         if (up.error) throw up.error;
         const { error } = await db.rpc("add_drawing_version", {
           _project_id: projectId, _sheet_number: cleanSheetNumber(p.sheetNumber), _title: p.title,
-          _discipline: disciplineFor(p.sheetNumber), _file_path: filePath, _image_path: p.imagePath,
+          _discipline: resolveDrawingDiscipline(p.sheetNumber, p.discipline), _file_path: filePath, _image_path: p.imagePath,
           _set_name: setName, _page_index: p.pageIndex,
         });
         if (error) throw error;
@@ -304,28 +330,40 @@ export default function ProjectDrawings() {
                 <p className="text-sm text-muted-foreground">Supports: PDF, PNG, JPG</p></>)}
               </div>
             </Card>
-            <Input placeholder="Search sheet number or title" value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-sm" />
+            <Input placeholder="Search sheet number or title" value={search} onChange={(e) => updateSearchParam("q", e.target.value)} className="max-w-sm" />
             {isLoading ? <p className="text-sm text-muted-foreground">Loading...</p> :
-              grouped.length === 0 ? <p className="text-sm text-muted-foreground">No drawings yet. Upload a PDF drawing set to get started.</p> :
-              grouped.map(([disc, list]) => (
-                <div key={disc} className="space-y-2">
-                  <h3 className="text-sm font-semibold">{disc}</h3>
-                  <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
-                    {list.map((s) => { const c = currentOf(s); return (
-                      <button key={s.id} onClick={() => { setOpenSheet(s); setViewVersion(null); }}
-                        className="text-left border rounded-md overflow-hidden hover:border-foreground transition-colors bg-card">
-                        <div className="aspect-[4/3] bg-muted">{c?.image_path && <img src={publicUrl(c.image_path)} alt={s.sheet_number} className="w-full h-full object-contain" loading="lazy" />}</div>
-                        <div className="p-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-sm font-medium truncate">{s.sheet_number}</span>
-                            <Badge variant="secondary">V{s.current_version}</Badge>
-                          </div>
-                          <p className="text-xs text-muted-foreground truncate" title={s.title || ""}>{s.title || "-"}</p>
-                        </div>
-                      </button>); })}
-                  </div>
-                </div>
-              ))}
+              disciplineGroups.length === 0 ? <p className="text-sm text-muted-foreground">No drawings yet. Upload a PDF drawing set to get started.</p> :
+              <Tabs value={activeDiscipline} onValueChange={(value) => updateSearchParam("discipline", value)} className="space-y-4">
+                <TabsList className="w-full justify-start overflow-x-auto">
+                  {disciplineGroups.map((group) => (
+                    <TabsTrigger key={group.discipline} value={group.discipline} className="gap-2">
+                      {group.discipline}<Badge variant="secondary">{group.total}</Badge>
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+                {disciplineGroups.map((group) => (
+                  <TabsContent key={group.discipline} value={group.discipline} className="mt-0">
+                    {group.sheets.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">No {group.discipline} sheets match your search.</p>
+                    ) : (
+                      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
+                        {group.sheets.map((s) => { const c = currentOf(s); return (
+                          <button key={s.id} onClick={() => { setOpenSheet(s); setViewVersion(null); }}
+                            className="text-left border rounded-md overflow-hidden hover:border-foreground transition-colors bg-card">
+                            <div className="aspect-[4/3] bg-muted">{c?.image_path && <img src={publicUrl(c.image_path)} alt={s.sheet_number} className="w-full h-full object-contain" loading="lazy" />}</div>
+                            <div className="p-2">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-sm font-medium truncate">{s.sheet_number}</span>
+                                <Badge variant="secondary">V{s.current_version}</Badge>
+                              </div>
+                              <p className="text-xs text-muted-foreground truncate" title={s.title || ""}>{s.title || "-"}</p>
+                            </div>
+                          </button>); })}
+                      </div>
+                    )}
+                  </TabsContent>
+                ))}
+              </Tabs>}
           </div>
         </SidebarInset>
       </div>
@@ -340,8 +378,8 @@ export default function ProjectDrawings() {
           </div>
           <Table className="table-fixed">
             <TableHeader><TableRow>
-              <TableHead className="w-24">Page</TableHead><TableHead className="w-36">Sheet #</TableHead>
-              <TableHead>Title</TableHead><TableHead className="w-40">Will save as</TableHead>
+              <TableHead className="w-24">Page</TableHead><TableHead className="w-32">Sheet #</TableHead>
+              <TableHead className="w-40">Discipline</TableHead><TableHead>Title</TableHead><TableHead className="w-36">Will save as</TableHead>
             </TableRow></TableHeader>
             <TableBody>
               {pending.map((p, i) => (
@@ -349,6 +387,17 @@ export default function ProjectDrawings() {
                   <TableCell><img src={publicUrl(p.imagePath)} alt="" className="h-12 w-16 object-contain bg-muted rounded" /></TableCell>
                   <TableCell><Input value={p.sheetNumber} placeholder={p.reading ? "✦ Reading..." : "e.g. A-101"}
                     onChange={(e) => setPending((x) => x.map((y) => y.pageIndex === p.pageIndex ? { ...y, sheetNumber: e.target.value } : y))} /></TableCell>
+                  <TableCell>
+                    <Select
+                      value={resolveDrawingDiscipline(p.sheetNumber, p.discipline)}
+                      onValueChange={(discipline) => setPending((x) => x.map((y) => y.pageIndex === p.pageIndex ? { ...y, discipline } : y))}
+                    >
+                      <SelectTrigger aria-label={`Discipline for page ${p.pageIndex + 1}`}><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {DRAWING_DISCIPLINES.map((discipline) => <SelectItem key={discipline} value={discipline}>{discipline}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </TableCell>
                   <TableCell><Input value={p.title} placeholder={p.reading ? "✦ Reading..." : "Sheet title"}
                     onChange={(e) => setPending((x) => x.map((y) => y.pageIndex === p.pageIndex ? { ...y, title: e.target.value } : y))} /></TableCell>
                   <TableCell>{batchTags[i] == null ? <span className="text-xs text-destructive">Needs sheet #</span>

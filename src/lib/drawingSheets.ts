@@ -13,6 +13,11 @@ export function sheetKey(sheetNumber: string | null | undefined): string {
   return cleanSheetNumber(sheetNumber).replace(/[\s.\-_]/g, "").toUpperCase();
 }
 
+export const DRAWING_DISCIPLINES = [
+  "Civil", "Architectural", "Structural", "Mechanical", "Plumbing", "Electrical",
+  "Landscape", "Fire Protection", "Interiors", "General", "Title", "Other",
+] as const;
+
 const DISCIPLINES: [RegExp, string][] = [
   [/^G/, "General"], [/^C/, "Civil"], [/^L/, "Landscape"], [/^S/, "Structural"],
   [/^A/, "Architectural"], [/^I/, "Interiors"], [/^M/, "Mechanical"], [/^P/, "Plumbing"],
@@ -23,6 +28,19 @@ export function disciplineFor(sheetNumber: string | null | undefined): string {
   const k = sheetKey(sheetNumber);
   for (const [re, name] of DISCIPLINES) if (re.test(k)) return name;
   return "Other";
+}
+
+/** A manual upload choice wins; otherwise the sheet prefix determines the discipline. */
+export function resolveDrawingDiscipline(sheetNumber: string | null | undefined, override?: string | null): string {
+  return override || disciplineFor(sheetNumber);
+}
+
+/** Construction-sequence tabs, with no synthetic All group; unknown saved labels go last. */
+export function orderDrawingDisciplines(disciplines: Iterable<string>): string[] {
+  const rank = new Map<string, number>(DRAWING_DISCIPLINES.map((name, index) => [name, index]));
+  return [...new Set(disciplines)].sort((a, b) =>
+    (rank.get(a) ?? DRAWING_DISCIPLINES.length) - (rank.get(b) ?? DRAWING_DISCIPLINES.length)
+    || a.localeCompare(b));
 }
 
 /** Next version a new upload of this sheet number would get, given current versions by sheet key. */
