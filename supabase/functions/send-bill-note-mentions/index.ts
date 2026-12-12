@@ -29,7 +29,7 @@ export async function handler(req: Request) {
     const results = [];
     for (const mention of mentions || []) {
       if (mention.notification_sent_at) { results.push({ id: mention.id, status: 'sent' }); continue; }
-      const { data: bill, error: billError } = await caller.from('bills').select('id,owner_id,project_id,vendor_id,reference_number,total_amount,status,rejected_at').eq('id', mention.bill_id).single();
+      const { data: bill, error: billError } = await caller.from('bills').select('id,owner_id,project_id,vendor_id,reference_number,total_amount,status,rejected_at,bill_date,due_date').eq('id', mention.bill_id).single();
       if (billError || !bill || (sender.home_builder_id || sender.id) !== bill.owner_id) return json({ error: 'Bill not accessible' }, 403);
       const { data: recipient } = await admin.from('users').select('*').eq('id', mention.tagged_user_id).single();
       const { data: exclusions, error: exclusionError } = bill.project_id ? await admin.from('project_access_exclusions').select('user_id').eq('project_id', bill.project_id).eq('user_id', mention.tagged_user_id) : { data: [], error: null };
@@ -47,9 +47,13 @@ export async function handler(req: Request) {
         const { data: author } = await admin.from('users').select('first_name,last_name').eq('id', mention.created_by).maybeSingle();
         const senderName = `${author?.first_name || ''} ${author?.last_name || ''}`.trim() || 'A team member';
         const vendorName = vendor?.company_name || 'Vendor';
+        const { data: lines } = await caller.from('bill_lines').select('cost_codes(code,name)').eq('bill_id', bill.id);
+        const costCodes = [...new Set((lines || []).map((l: any) => l.cost_codes ? `${l.cost_codes.code} - ${l.cost_codes.name}` : null).filter(Boolean))] as string[];
+        const { data: atts } = await caller.from('bill_attachments').select('file_name').eq('bill_id', bill.id);
+        const files = (atts || []).map((a: any) => a.file_name).filter(Boolean);
         await sendResendEmail({ from: 'BuilderSuite ML <noreply@transactional.buildersuiteml.com>', to: [recipient.email],
           subject: `${senderName} mentioned you · ${vendorName} · Invoice ${bill.reference_number || '—'}`,
-          html: billMentionEmail({ sender: senderName, recipient: recipient.first_name || mention.tagged_name, vendor: vendorName, reference: bill.reference_number, project: project?.address, amount: Number(bill.total_amount), status: bill.rejected_at && bill.status === 'draft' ? 'Rejected' : bill.status === 'draft' ? 'Review' : bill.status === 'posted' ? 'Approved' : bill.status, note: mention.note_text, url: mentionBillUrl(bill) }) }, `bill-mention-${mention.id}`);
+          html: billMentionEmail({ sender: senderName, recipient: recipient.first_name || mention.tagged_name, vendor: vendorName, reference: bill.reference_number, project: project?.address, amount: Number(bill.total_amount), status: bill.rejected_at && bill.status === 'draft' ? 'Rejected' : bill.status === 'draft' ? 'Review' : bill.status === 'posted' ? 'Approved' : bill.status, note: mention.note_text, url: mentionBillUrl(bill), costCodes, billDate: bill.bill_date, dueDate: bill.due_date, files }) }, `bill-mention-${mention.id}`);
         const { error: updateError } = await admin.from('bill_note_mentions').update({ notification_status: 'sent', notification_sent_at: new Date().toISOString(), notification_error: null, claimed_at: null }).eq('id', mention.id);
         if (updateError) throw updateError;
         results.push({ id: mention.id, status: 'sent' });

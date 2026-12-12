@@ -1,7 +1,11 @@
 export function escapeHtml(value: unknown): string {
   return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 }
-export function billMentionEmail(details: { sender: string; recipient: string; vendor: string; reference: string; project: string; amount: number; status: string; note: string; url: string }) {
+function fmtDate(d?: string | null) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || '');
+  return m ? `${m[2]}/${m[3]}/${m[1]}` : '—';
+}
+export function billMentionEmail(details: { sender: string; recipient: string; vendor: string; reference: string; project: string; amount: number; status: string; note: string; url: string; costCodes?: string[]; billDate?: string | null; dueDate?: string | null; files?: string[] }) {
   const e = escapeHtml;
   const font = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif";
   const amount = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(details.amount);
@@ -28,7 +32,6 @@ export function billMentionEmail(details: { sender: string; recipient: string; v
         <tr><td style="padding:30px;">
           <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:0 0 30px;border-collapse:collapse;">
             <tr><td style="background-color:#f8f8f8;padding:25px;">
-              <h2 style="color:#000000;font-size:20px;font-weight:600;margin:0 0 15px;line-height:1.3;font-family:${font};">${e(details.recipient)},</h2>
               <p style="color:#666666;font-size:16px;margin:0;line-height:1.5;font-family:${font};"><strong>${e(details.sender)}</strong> mentioned you in an internal bill note.</p>
             </td></tr>
           </table>
@@ -37,10 +40,12 @@ export function billMentionEmail(details: { sender: string; recipient: string; v
             <tr><td style="padding:20px;">
               <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="border-collapse:collapse;">
                 ${detailRow('Vendor:', details.vendor)}
-                ${detailRow('Invoice:', details.reference || '—')}
-                ${detailRow('Job:', details.project || 'Company-wide')}
+                ${detailRow('Cost Code:', details.costCodes?.length ? details.costCodes.join(', ') : '—')}
+                ${detailRow('Bill Date:', fmtDate(details.billDate))}
+                ${detailRow('Due Date:', fmtDate(details.dueDate))}
                 ${detailRow('Amount:', amount)}
-                ${detailRow('Status:', details.status)}
+                ${detailRow('Reference:', details.reference || '—')}
+                ${detailRow('Files:', details.files?.length ? details.files.join(', ') : '—')}
               </table>
             </td></tr>
           </table>
