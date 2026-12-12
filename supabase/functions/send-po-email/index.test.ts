@@ -53,7 +53,7 @@ for (const lineCount of [1, 2]) {
       const url = new URL(String(input instanceof Request ? input.url : input));
       const method = init?.method || (input instanceof Request ? input.method : 'GET');
       if (method !== 'GET') writes.push(url.pathname);
-      if (url.hostname === 'api.resend.com') {
+      if (url.hostname === 'connector-gateway.lovable.dev') {
         emailHTML = JSON.parse(String(init?.body)).html;
         return Response.json({ id: 'fixture-email' });
       }
