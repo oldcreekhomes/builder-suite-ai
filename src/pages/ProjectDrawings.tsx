@@ -279,6 +279,7 @@ export default function ProjectDrawings() {
   };
 
   const [pendingDelete, setPendingDelete] = useState<Version | null>(null);
+  const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
   const deleteVersion = async (v: Version) => {
     const rest = versionsOf(v.sheet_id).filter((x) => x.id !== v.id);
     const { error } = await db.from("drawing_sheet_versions").delete().eq("id", v.id);
@@ -294,6 +295,10 @@ export default function ProjectDrawings() {
     if (!sheetKey(p.sheetNumber)) return null;
     return nextVersionFor(p.sheetNumber, currentByKey, pending.slice(0, i).map((x) => x.sheetNumber));
   });
+
+  const updatingSheets = pending.filter((_, i) => (batchTags[i] ?? 0) > 1);
+  const newSheets = pending.filter((_, i) => batchTags[i] === 1);
+  const requestSave = () => { if (updatingSheets.length) setConfirmSaveOpen(true); else save(); };
 
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const anchorRef = useRef<string | null>(null);
@@ -480,7 +485,7 @@ export default function ProjectDrawings() {
           </Table>
           <DialogFooter>
             <Button variant="outline" onClick={cancelReview} disabled={saving}>Cancel</Button>
-            <Button onClick={save} disabled={saving || preparing || pending.length === 0 || pending.some((p) => p.reading)}>
+            <Button onClick={requestSave} disabled={saving || preparing || pending.length === 0 || pending.some((p) => p.reading)}>
               {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Save {pending.length} sheets
             </Button>
           </DialogFooter>
@@ -527,6 +532,21 @@ export default function ProjectDrawings() {
           </>)}
         </DialogContent>
       </Dialog>
+      <Dialog open={confirmSaveOpen} onOpenChange={setConfirmSaveOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Upload new versions?</DialogTitle></DialogHeader>
+          <div className="space-y-3 text-sm">
+            <p><span className="font-medium">{updatingSheets.length} existing sheet{updatingSheets.length === 1 ? "" : "s"}</span> will get a new version: {updatingSheets.map((p) => cleanSheetNumber(p.sheetNumber)).join(", ")}</p>
+            {newSheets.length > 0 && <p><span className="font-medium">{newSheets.length} new sheet{newSheets.length === 1 ? "" : "s"}</span> will be added: {newSheets.map((p) => cleanSheetNumber(p.sheetNumber)).join(", ")}</p>}
+            <p className="text-muted-foreground">Earlier versions are kept in each sheet's version history.</p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmSaveOpen(false)}>Go back</Button>
+            <Button onClick={() => { setConfirmSaveOpen(false); save(); }}>Confirm and save</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <DeleteConfirmationDialog
         open={!!pendingDelete}
         onOpenChange={(o) => { if (!o) setPendingDelete(null); }}
