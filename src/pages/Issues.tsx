@@ -15,6 +15,7 @@ const Issues = () => {
     "Bidding",
     "Budget",
     "Companies",
+    "Drawings",
     "Files",
     "Messages",
     "Purchase Orders",
