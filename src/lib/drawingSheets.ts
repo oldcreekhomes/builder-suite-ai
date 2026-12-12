@@ -15,24 +15,25 @@ export function sheetKey(sheetNumber: string | null | undefined): string {
 
 export const DRAWING_DISCIPLINES = [
   "Civil", "Architectural", "Structural", "Mechanical", "Plumbing", "Electrical",
-  "Landscape", "Fire Protection", "Interiors", "General", "Title", "Other",
+  "Landscape", "Fire Protection",
 ] as const;
 
 const DISCIPLINES: [RegExp, string][] = [
-  [/^G/, "General"], [/^C/, "Civil"], [/^L/, "Landscape"], [/^S/, "Structural"],
-  [/^A/, "Architectural"], [/^I/, "Interiors"], [/^M/, "Mechanical"], [/^P/, "Plumbing"],
-  [/^E/, "Electrical"], [/^F/, "Fire Protection"], [/^T/, "Title"],
+  [/^C/, "Civil"], [/^L/, "Landscape"], [/^S/, "Structural"],
+  [/^A/, "Architectural"], [/^M/, "Mechanical"], [/^P/, "Plumbing"],
+  [/^E/, "Electrical"], [/^F/, "Fire Protection"],
 ];
 
 export function disciplineFor(sheetNumber: string | null | undefined): string {
   const k = sheetKey(sheetNumber);
   for (const [re, name] of DISCIPLINES) if (re.test(k)) return name;
-  return "Other";
+  return "Civil";
 }
 
-/** A manual upload choice wins; otherwise the sheet prefix determines the discipline. */
-export function resolveDrawingDiscipline(sheetNumber: string | null | undefined, override?: string | null): string {
-  return override || disciplineFor(sheetNumber);
+/** A manual upload choice wins, then the existing sheet's discipline (new versions keep it), then the sheet prefix. */
+export function resolveDrawingDiscipline(sheetNumber: string | null | undefined, override?: string | null, existing?: string | null): string {
+  const known = (d?: string | null) => d && (DRAWING_DISCIPLINES as readonly string[]).includes(d) ? d : null;
+  return known(override) || known(existing) || disciplineFor(sheetNumber);
 }
 
 /** Construction-sequence tabs, with no synthetic All group; unknown saved labels go last. */

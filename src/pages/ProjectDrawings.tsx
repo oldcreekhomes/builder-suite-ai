@@ -99,6 +99,7 @@ export default function ProjectDrawings() {
   const sheets = data?.sheets ?? [];
   const versions = data?.versions ?? [];
   const currentByKey = useMemo(() => new Map(sheets.map((s) => [s.sheet_key, s.current_version])), [sheets]);
+  const disciplineByKey = useMemo(() => new Map(sheets.map((s) => [s.sheet_key, s.discipline])), [sheets]);
   const versionsOf = (id: string) => versions.filter((v) => v.sheet_id === id);
   const currentOf = (s: Sheet) => versionsOf(s.id)[0];
 
@@ -258,7 +259,7 @@ export default function ProjectDrawings() {
         if (up.error) throw up.error;
         const { error } = await db.rpc("add_drawing_version", {
           _project_id: projectId, _sheet_number: cleanSheetNumber(p.sheetNumber), _title: p.title,
-          _discipline: resolveDrawingDiscipline(p.sheetNumber, p.discipline), _file_path: filePath, _image_path: p.imagePath,
+          _discipline: resolveDrawingDiscipline(p.sheetNumber, p.discipline, disciplineByKey.get(sheetKey(p.sheetNumber))), _file_path: filePath, _image_path: p.imagePath,
           _set_name: setName, _page_index: p.pageIndex,
         });
         if (error) throw error;
@@ -466,7 +467,7 @@ export default function ProjectDrawings() {
                     onChange={(e) => setPending((x) => x.map((y) => y.pageIndex === p.pageIndex ? { ...y, sheetNumber: e.target.value } : y))} /></TableCell>
                   <TableCell>
                     <Select
-                      value={resolveDrawingDiscipline(p.sheetNumber, p.discipline)}
+                      value={resolveDrawingDiscipline(p.sheetNumber, p.discipline, disciplineByKey.get(sheetKey(p.sheetNumber)))}
                       onValueChange={(discipline) => setPending((x) => x.map((y) => y.pageIndex === p.pageIndex ? { ...y, discipline } : y))}
                     >
                       <SelectTrigger aria-label={`Discipline for page ${p.pageIndex + 1}`}><SelectValue /></SelectTrigger>

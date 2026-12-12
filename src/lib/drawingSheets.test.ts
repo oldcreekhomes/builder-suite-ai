@@ -24,8 +24,8 @@ test("discipline comes from the sheet letter", () => {
 });
 
 test("discipline tabs start with Civil in construction sequence and never add All", () => {
-  expect(orderDrawingDisciplines(["Other", "Electrical", "Civil", "Architectural", "Mechanical"])).toEqual([
-    "Civil", "Architectural", "Mechanical", "Electrical", "Other",
+  expect(orderDrawingDisciplines(["Electrical", "Civil", "Architectural", "Mechanical"])).toEqual([
+    "Civil", "Architectural", "Mechanical", "Electrical",
   ]);
   expect(orderDrawingDisciplines(["Civil", "Architectural"])).not.toContain("All");
 });
@@ -52,4 +52,13 @@ test("real sheet codes are kept", () => {
 
 test("2 of 19 and 2 are the same sheet", () => {
   expect(sheetKey("2 of 19")).toBe(sheetKey("2"));
+});
+
+test("a new version keeps the existing sheet's discipline", () => {
+  expect(resolveDrawingDiscipline("A-101", null, "Civil")).toBe("Civil");
+});
+
+test("sheets with no recognized letter default to Civil, never Other", () => {
+  expect(disciplineFor("3")).toBe("Civil");
+  expect(resolveDrawingDiscipline("9A", "Other", null)).toBe("Civil");
 });
