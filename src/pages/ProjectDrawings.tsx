@@ -17,6 +17,7 @@ import { DeleteConfirmationDialog } from "@/components/ui/delete-confirmation-di
 import { Upload, X, Loader2, Trash2, ExternalLink, FileText, FolderOpen, ChevronLeft, ChevronRight, ChevronDown } from "lucide-react";
 import { useDropzone } from "react-dropzone";
 import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -294,6 +295,44 @@ export default function ProjectDrawings() {
     return nextVersionFor(p.sheetNumber, currentByKey, pending.slice(0, i).map((x) => x.sheetNumber));
   });
 
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const anchorRef = useRef<string | null>(null);
+  const [downloading, setDownloading] = useState(false);
+  const toggleSheet = (list: Sheet[], id: string, shift: boolean) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      const turnOn = !prev.has(id);
+      const a = anchorRef.current ? list.findIndex((x) => x.id === anchorRef.current) : -1;
+      const b = list.findIndex((x) => x.id === id);
+      if (shift && a >= 0 && b >= 0) {
+        list.slice(Math.min(a, b), Math.max(a, b) + 1).forEach((x) => turnOn ? next.add(x.id) : next.delete(x.id));
+      } else if (turnOn) next.add(id); else next.delete(id);
+      return next;
+    });
+    anchorRef.current = id;
+  };
+  const downloadSelected = async (list: Sheet[]) => {
+    const picks = list.filter((x) => selected.has(x.id));
+    if (!picks.length) return;
+    setDownloading(true);
+    try {
+      const JSZip = (await import("jszip")).default;
+      const zip = new JSZip();
+      for (const sh of picks) {
+        const c = currentOf(sh); if (!c) continue;
+        const { data: blob, error } = await supabase.storage.from(BUCKET).download(c.file_path);
+        if (error) throw error;
+        const name = `${sh.sheet_number}${sh.title ? ` - ${sh.title}` : ""}`.replace(/[\\/:*?"<>|]/g, "-");
+        zip.file(`${name}.pdf`, blob);
+      }
+      const url = URL.createObjectURL(await zip.generateAsync({ type: "blob" }));
+      const el = document.createElement("a"); el.href = url; el.download = `Drawings ${format(new Date(), "MM-dd-yyyy")}.zip`; el.click();
+      URL.revokeObjectURL(url);
+    } catch (e: any) {
+      toast({ title: "Download failed", description: e?.message ?? String(e), variant: "destructive" });
+    } finally { setDownloading(false); }
+  };
+
   const shown = viewVersion ?? (openSheet ? currentOf(openSheet) : undefined);
   const viewerSheets = disciplineGroups.find((g) => g.discipline === activeDiscipline)?.sheets ?? [];
   const viewerIndex = openSheet ? viewerSheets.findIndex((s) => s.id === openSheet.id) : -1;
@@ -362,22 +401,38 @@ export default function ProjectDrawings() {
                   <TabsContent key={group.discipline} value={group.discipline} className="mt-0">
                     {group.sheets.length === 0 ? (
                       <p className="text-sm text-muted-foreground">No {group.discipline} sheets match your search.</p>
-                    ) : (
+                    ) : (<>
+                      {(() => { const n = group.sheets.filter((x) => selected.has(x.id)).length; const all = n === group.sheets.length; return (
+                        <div className="flex items-center gap-3 mb-3 text-sm">
+                          <label className="flex items-center gap-2 cursor-pointer">
+                            <Checkbox aria-label="Select all sheets" checked={all ? true : n > 0 ? "indeterminate" : false}
+                              onCheckedChange={() => { anchorRef.current = null; setSelected((prev) => { const next = new Set(prev); group.sheets.forEach((x) => all ? next.delete(x.id) : next.add(x.id)); return next; }); }} />
+                            Select all
+                          </label>
+                          {n > 0 && <>
+                            <span className="text-muted-foreground">{n} selected · Shift-click to select a range</span>
+                            <Button variant="outline" size="sm" disabled={downloading} onClick={() => downloadSelected(group.sheets)}>{downloading && <Loader2 className="h-4 w-4 mr-1 animate-spin" />}Download</Button>
+                            <Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>Clear</Button>
+                          </>}
+                        </div>); })()}
                       <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
                         {group.sheets.map((s) => { const c = currentOf(s); return (
-                          <button key={s.id} onClick={() => { setOpenSheet(s); setViewVersion(null); }}
-                            className="text-left border rounded-md overflow-hidden hover:border-foreground transition-colors bg-card">
+                          <div key={s.id} role="button" tabIndex={0} onClick={() => { setOpenSheet(s); setViewVersion(null); }}
+                            onKeyDown={(e) => { if (e.key === "Enter") { setOpenSheet(s); setViewVersion(null); } }}
+                            className={`text-left border rounded-md overflow-hidden hover:border-foreground transition-colors bg-card cursor-pointer ${selected.has(s.id) ? "border-foreground ring-1 ring-foreground" : ""}`}>
                             <div className="aspect-[4/3] bg-muted">{c?.image_path && <img src={publicUrl(c.image_path)} alt={s.sheet_number} className="w-full h-full object-contain" loading="lazy" />}</div>
-                            <div className="p-2">
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="text-sm font-medium truncate">{s.sheet_number}</span>
-                                <Badge variant="secondary">V{s.current_version}</Badge>
-                              </div>
-                              <p className="text-xs text-muted-foreground truncate" title={s.title || ""}>{s.title || "-"}</p>
+                            <div className="p-2 flex items-center gap-2">
+                              <span className="text-sm font-medium truncate min-w-0 flex-1" title={`${s.sheet_number}${s.title ? ` · ${s.title}` : ""}`}>
+                                {s.sheet_number}{s.title && <span className="text-muted-foreground font-normal"> · {s.title}</span>}
+                              </span>
+                              <Badge variant="secondary" className="shrink-0">V{s.current_version}</Badge>
+                              <span className="shrink-0 flex" onClick={(e) => { e.stopPropagation(); toggleSheet(group.sheets, s.id, e.shiftKey); }}>
+                                <Checkbox aria-label={`Select sheet ${s.sheet_number}`} checked={selected.has(s.id)} className="pointer-events-none" />
+                              </span>
                             </div>
-                          </button>); })}
+                          </div>); })}
                       </div>
-                    )}
+                    </>)}
                   </TabsContent>
                 ))}
               </Tabs>}
