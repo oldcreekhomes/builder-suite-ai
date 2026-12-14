@@ -42,7 +42,7 @@ export function billMentionEmail(details: { sender: string; recipient: string; v
       <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="600" style="width:100%;max-width:600px;background-color:#ffffff;margin:0 auto;border-collapse:collapse;">
         <tr><td align="center" style="padding:40px 30px;background-color:#000000;">
           <h1 style="color:#ffffff;font-size:28px;font-weight:700;margin:0 0 10px;line-height:1.2;font-family:${font};">Bill Note Notification</h1>
-          <p style="color:#ffffff;font-size:16px;margin:0;line-height:1.4;font-family:${font};"><span style="color:#ffffff;text-decoration:none;">${String(e(details.project || 'Company-wide')).replace(/ /g, " &#8203;")}</span></p>
+          <p style="color:#ffffff;font-size:16px;margin:0;line-height:1.4;font-family:${font};"><a href="https://maps.google.com/?q=${e(encodeURIComponent(String(details.project || 'Company-wide')))}" target="_blank" style="color:#ffffff !important;text-decoration:none !important;"><span style="color:#ffffff !important;text-decoration:none !important;">${String(e(details.project || 'Company-wide')).replace(/ /g, " &#8203;")}</span></a></p>
         </td></tr>
         <tr><td style="padding:30px;">
           <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:0 0 30px;border-collapse:collapse;border:1px solid #e5e5e5;">
