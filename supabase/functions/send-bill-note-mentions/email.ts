@@ -5,11 +5,18 @@ function fmtDate(d?: string | null) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || '');
   return m ? `${m[2]}/${m[3]}/${m[1]}` : '—';
 }
-export function stripMentions(note: string) {
-  // Remove leading @Name / @email tags so the comment reads as plain text.
-  return String(note ?? '').replace(/^(\s*@(?:[\w.+-]+@[\w.-]+\.\w+|[A-Z][\w'.-]*(?:\s+[A-Z][\w'.-]*)?)[,:]?\s*)+/, '').trim() || String(note ?? '').trim();
+export function stripMentions(note: string, names: string[] = []) {
+  // Remove @Name / @email tags for known team members so the comment reads as plain text.
+  // Names are matched exactly (longest first) so multi-part names like "Jole Ann Sorensen" are removed whole.
+  let text = String(note ?? '');
+  const tokens = [...new Set(names.map(n => String(n ?? '').trim()).filter(n => n.length > 1))].sort((a, b) => b.length - a.length);
+  for (const name of tokens) {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    text = text.replace(new RegExp(`@${escaped}[,:]?(?=\\s|$)`, 'gi'), '');
+  }
+  return text.replace(/[ \t]{2,}/g, ' ').trim() || String(note ?? '').trim();
 }
-export function billMentionEmail(details: { sender: string; recipient: string; vendor: string; reference: string; project: string; amount: number; status: string; note: string; url: string; costCodes?: string[]; billDate?: string | null; dueDate?: string | null; files?: { name: string; url?: string | null }[] }) {
+export function billMentionEmail(details: { sender: string; recipient: string; vendor: string; reference: string; project: string; amount: number; status: string; note: string; noteNames?: string[]; url: string; costCodes?: string[]; billDate?: string | null; dueDate?: string | null; files?: { name: string; url?: string | null }[] }) {
   const e = escapeHtml;
   const font = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif";
   const amount = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(details.amount);
@@ -41,7 +48,7 @@ export function billMentionEmail(details: { sender: string; recipient: string; v
           <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:0 0 30px;border-collapse:collapse;border:1px solid #e5e5e5;">
             <tr><td style="background-color:#000000;color:#ffffff;padding:15px 20px;font-size:16px;font-weight:600;font-family:${font};">Internal Note</td></tr>
             <tr><td style="padding:20px 20px 0;color:#666666;font-size:14px;font-family:${font};">Comment from <strong style="color:#000000;">${e(details.sender)}</strong></td></tr>
-            <tr><td style="padding:10px 20px 20px;color:#000000;font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;font-family:${font};">${e(stripMentions(details.note))}</td></tr>
+            <tr><td style="padding:10px 20px 20px;color:#000000;font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;font-family:${font};">${e(stripMentions(details.note, details.noteNames))}</td></tr>
           </table>
           <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:0 0 30px;border-collapse:collapse;border:1px solid #e5e5e5;">
             <tr><td style="background-color:#000000;color:#ffffff;padding:15px 20px;font-size:16px;font-weight:600;font-family:${font};">Bill Details</td></tr>
