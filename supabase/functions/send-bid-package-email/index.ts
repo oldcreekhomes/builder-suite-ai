@@ -262,7 +262,7 @@ const generateEmailHTML = async (data: BidPackageEmailRequest, companyId?: strin
                     <tr>
                         <td align="center" style="padding: 40px 30px; background-color: #000000; margin: 0;">
                             <h1 style="color: #ffffff; font-size: 28px; font-weight: 700; margin: 0 0 10px 0; line-height: 1.2; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">${isReminder ? 'REMINDER: Bid Coming Due' : 'Bid Invitation'}</h1>
-                            <p style="color: #cccccc; font-size: 16px; margin: 0; line-height: 1.4; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">${projectAddress}</p>
+                            <p style="color: #ffffff; font-size: 16px; margin: 0; line-height: 1.4; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;"><span style="color:#ffffff;text-decoration:none;">${String(projectAddress).replace(/ /g, " &#8203;")}</span></p>
                         </td>
                     </tr>
                     
