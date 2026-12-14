@@ -5,6 +5,10 @@ function fmtDate(d?: string | null) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || '');
   return m ? `${m[2]}/${m[3]}/${m[1]}` : '—';
 }
+export function stripMentions(note: string) {
+  // Remove leading @Name / @email tags so the comment reads as plain text.
+  return String(note ?? '').replace(/^(\s*@(?:[\w.+-]+@[\w.-]+\.\w+|[A-Z][\w'.-]*(?:\s+[A-Z][\w'.-]*)?)[,:]?\s*)+/, '').trim() || String(note ?? '').trim();
+}
 export function billMentionEmail(details: { sender: string; recipient: string; vendor: string; reference: string; project: string; amount: number; status: string; note: string; url: string; costCodes?: string[]; billDate?: string | null; dueDate?: string | null; files?: { name: string; url?: string | null }[] }) {
   const e = escapeHtml;
   const font = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif";
@@ -13,9 +17,10 @@ export function billMentionEmail(details: { sender: string; recipient: string; v
     <td width="100" valign="top" style="padding:8px 12px 8px 0;font-size:14px;font-weight:600;color:#000000;font-family:${font};">${e(label)}</td>
     <td valign="top" style="padding:8px 0;font-size:14px;color:#000000;font-family:${font};overflow-wrap:anywhere;">${e(value)}</td>
   </tr>`;
+  const pdfIcon = '<img src="https://buildersuiteml.com/__l5e/assets-v1/b20f90cd-f58f-488b-a808-9cb14b581100/bill-email-pdf-icon.png" width="18" height="18" alt="PDF" style="display:inline-block;vertical-align:middle;border:0;">';
   const filesHtml = details.files?.length ? details.files.map(f => f.url
-    ? `<a href="${e(f.url)}" title="${e(f.name)}" style="display:inline-block;margin:0 8px 6px 0;color:#000000;text-decoration:none;font-size:14px;"><span style="font-size:20px;vertical-align:middle;">&#128196;</span> <span style="text-decoration:underline;vertical-align:middle;">${e(f.name)}</span></a>`
-    : `<span style="display:inline-block;margin:0 8px 6px 0;">&#128196; ${e(f.name)}</span>`).join('<br>') : '—';
+    ? `<a href="${e(f.url)}" title="${e(f.name)}" style="display:inline-block;margin:0 8px 6px 0;color:#000000;text-decoration:none;font-size:14px;">${pdfIcon} <span style="text-decoration:underline;vertical-align:middle;">${e(f.name)}</span></a>`
+    : `<span style="display:inline-block;margin:0 8px 6px 0;">${pdfIcon} ${e(f.name)}</span>`).join('<br>') : '—';
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -35,8 +40,8 @@ export function billMentionEmail(details: { sender: string; recipient: string; v
         <tr><td style="padding:30px;">
           <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:0 0 30px;border-collapse:collapse;border:1px solid #e5e5e5;">
             <tr><td style="background-color:#000000;color:#ffffff;padding:15px 20px;font-size:16px;font-weight:600;font-family:${font};">Internal Note</td></tr>
-            <tr><td style="padding:20px 20px 0;color:#666666;font-size:14px;font-family:${font};">From: <strong style="color:#000000;">${e(details.sender)}</strong></td></tr>
-            <tr><td style="padding:10px 20px 20px;color:#000000;font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;font-family:${font};">${e(details.note)}</td></tr>
+            <tr><td style="padding:20px 20px 0;color:#666666;font-size:14px;font-family:${font};">Comment from <strong style="color:#000000;">${e(details.sender)}</strong></td></tr>
+            <tr><td style="padding:10px 20px 20px;color:#000000;font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;font-family:${font};">${e(stripMentions(details.note))}</td></tr>
           </table>
           <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:0 0 30px;border-collapse:collapse;border:1px solid #e5e5e5;">
             <tr><td style="background-color:#000000;color:#ffffff;padding:15px 20px;font-size:16px;font-weight:600;font-family:${font};">Bill Details</td></tr>

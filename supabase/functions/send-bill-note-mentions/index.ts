@@ -55,8 +55,8 @@ export async function handler(req: Request) {
           return { name: a.file_name, url: signed?.signedUrl || null };
         }));
         await sendResendEmail({ from: 'BuilderSuite ML <noreply@transactional.buildersuiteml.com>', to: [recipient.email],
-          subject: `${senderName} mentioned you`,
-          html: billMentionEmail({ sender: senderName, recipient: recipient.first_name || mention.tagged_name, vendor: vendorName, reference: bill.reference_number, project: project?.address, amount: Number(bill.total_amount), status: bill.rejected_at && bill.status === 'draft' ? 'Rejected' : bill.status === 'draft' ? 'Review' : bill.status === 'posted' ? 'Approved' : bill.status, note: mention.note_text, url: mentionBillUrl(bill), costCodes, billDate: bill.bill_date, dueDate: bill.due_date, files }) }, `bill-mention-${mention.id}`);
+          subject: `${senderName} mentioned you regarding invoice ${bill.reference_number || ''}`.trim(),
+          html: billMentionEmail({ sender: senderName, recipient: recipient.first_name || mention.tagged_name, vendor: vendorName, reference: bill.reference_number, project: project?.address, amount: Number(bill.total_amount), status: bill.rejected_at && bill.status === 'draft' ? 'Rejected' : bill.status === 'draft' ? 'Review' : bill.status === 'posted' ? 'Approved' : bill.status, note: mention.note_text, url: mentionBillUrl(bill), costCodes, billDate: bill.bill_date, dueDate: bill.due_date, files }) }, `bill-mention-${mention.id}-${claimed === true ? Date.now() : ''}`);
         const { error: updateError } = await admin.from('bill_note_mentions').update({ notification_status: 'sent', notification_sent_at: new Date().toISOString(), notification_error: null, claimed_at: null }).eq('id', mention.id);
         if (updateError) throw updateError;
         results.push({ id: mention.id, status: 'sent' });
