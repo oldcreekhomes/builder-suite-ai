@@ -59,7 +59,7 @@ export function billMentionEmail(details: { sender: string; recipient: string; v
                 ${detailRow('Bill Date:', fmtDate(details.billDate))}
                 ${detailRow('Due Date:', fmtDate(details.dueDate))}
                 ${detailRow('Amount:', amount)}
-                ${detailRow('Invoice:', details.reference || '—')}
+                ${detailRow('Invoice #:', details.reference || '—')}
                 <tr>
                   <td width="100" valign="top" style="padding:8px 12px 8px 0;font-size:14px;font-weight:600;color:#000000;font-family:${font};">Files:</td>
                   <td valign="top" style="padding:8px 0;font-size:14px;color:#000000;font-family:${font};overflow-wrap:anywhere;">${filesHtml}</td>
