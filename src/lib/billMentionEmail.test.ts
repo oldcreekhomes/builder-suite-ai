@@ -5,12 +5,9 @@ test('emails include the exact note safely and cent-precise invoice amount', () 
  const html = billMentionEmail({ sender: 'Jole Ann', recipient: 'Matt', vendor: 'Vendor', reference: '123', project: 'Nob Hill', amount: 12.34, status: 'Rejected', note: '<script>bad</script> @Matt Gray please review', url: 'https://buildersuiteml.com/example' });
  expect(html).toContain('$12.34'); expect(html).toContain('Jole Ann'); expect(html).toContain('&lt;script&gt;bad&lt;/script&gt; @Matt Gray please review'); expect(html).not.toContain('<script>');
 });
-test('multi-part team names and repeated mentions are removed from the comment', () => {
+test('multi-part team names and repeated mentions remain in the complete comment', () => {
  const html = billMentionEmail({ sender: 'Matt Gray', recipient: 'Jole Ann', vendor: 'Vendor', reference: '123', project: 'Nob Hill', amount: 10, status: 'Review', note: '@Jole Ann Sorensen @Matt Gray Here is how this will work now. You just hit @ and then the users get an email.', url: 'https://buildersuiteml.com/example', noteNames: ['Jole Ann Sorensen', 'Matt Gray'] });
- expect(html).toContain('Here is how this will work now. You just hit @ and then the users get an email.');
- expect(html).not.toContain('@Jole Ann Sorensen');
- expect(html).not.toContain('@Matt Gray');
- expect(html).not.toContain('Sorensen @Matt');
+ expect(html).toContain('@Jole Ann Sorensen @Matt Gray Here is how this will work now. You just hit @ and then the users get an email.');
 });
 test('email mentions are removed from the comment', () => {
  expect(stripMentions('@mgray@oldcreekhomes.com, please look', ['mgray@oldcreekhomes.com'])).toBe('please look');

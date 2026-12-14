@@ -48,7 +48,7 @@ export function billMentionEmail(details: { sender: string; recipient: string; v
           <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:0 0 30px;border-collapse:collapse;border:1px solid #e5e5e5;">
             <tr><td style="background-color:#000000;color:#ffffff;padding:15px 20px;font-size:16px;font-weight:600;font-family:${font};">Internal Note</td></tr>
             <tr><td style="padding:20px 20px 0;color:#666666;font-size:14px;font-family:${font};">Comment from <strong style="color:#000000;">${e(details.sender)}</strong></td></tr>
-            <tr><td style="padding:10px 20px 20px;color:#000000;font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;font-family:${font};">${e(stripMentions(details.note, details.noteNames))}</td></tr>
+            <tr><td style="padding:10px 20px 20px;color:#000000;font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;font-family:${font};">${e(details.note)}</td></tr>
           </table>
           <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:0 0 30px;border-collapse:collapse;border:1px solid #e5e5e5;">
             <tr><td style="background-color:#000000;color:#ffffff;padding:15px 20px;font-size:16px;font-weight:600;font-family:${font};">Bill Details</td></tr>
@@ -59,7 +59,7 @@ export function billMentionEmail(details: { sender: string; recipient: string; v
                 ${detailRow('Bill Date:', fmtDate(details.billDate))}
                 ${detailRow('Due Date:', fmtDate(details.dueDate))}
                 ${detailRow('Amount:', amount)}
-                ${detailRow('Reference:', details.reference || '—')}
+                ${detailRow('Invoice:', details.reference || '—')}
                 <tr>
                   <td width="100" valign="top" style="padding:8px 12px 8px 0;font-size:14px;font-weight:600;color:#000000;font-family:${font};">Files:</td>
                   <td valign="top" style="padding:8px 0;font-size:14px;color:#000000;font-family:${font};overflow-wrap:anywhere;">${filesHtml}</td>
