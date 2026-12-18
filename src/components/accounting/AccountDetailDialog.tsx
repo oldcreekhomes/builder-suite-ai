@@ -1,4 +1,5 @@
 import { groupBalanceSheetDetailLines } from "@/lib/groupBalanceSheetDetailLines";
+import { getTransactionDescription } from "@/lib/transactionDescription";
 import { isWithinAccountDateRange, isBeforeAccountDateRange } from "@/lib/accountDateFilter";
 import { useState, useEffect, useRef } from "react";
 import { useQuery, keepPreviousData, useQueryClient } from "@tanstack/react-query";
@@ -993,7 +994,7 @@ export function AccountDetailDialog({
           journal_entry_id: line.journal_entries.id,
           date: line.journal_entries.entry_date,
           memo: memo,
-          description: description,
+          description: getTransactionDescription(description),
           reference: reference,
           invoiceNumber,
           accountDisplay: accountDisplay,
@@ -1105,7 +1106,7 @@ export function AccountDetailDialog({
             journal_entry_id: `consolidated:${cp.id}`,
             date: cp.payment_date,
             memo: cp.memo,
-            description: consolidatedDescription,
+            description: getTransactionDescription(consolidatedDescription),
             reference: vendorName,
             invoiceNumber: refText,
             accountDisplay: accountDisplay,
