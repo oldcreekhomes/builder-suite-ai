@@ -1,4 +1,5 @@
 import { groupBalanceSheetDetailLines } from "@/lib/groupBalanceSheetDetailLines";
+import { isWithinAccountDateRange, isBeforeAccountDateRange } from "@/lib/accountDateFilter";
 import { useState, useEffect, useRef } from "react";
 import { useQuery, keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -1431,20 +1432,7 @@ export function AccountDetailDialog({
     }
     
     // Date range filter
-    if (dateFrom || dateTo) {
-      const txnDate = new Date(txn.date);
-      txnDate.setHours(0, 0, 0, 0);
-      if (dateFrom) {
-        const from = new Date(dateFrom);
-        from.setHours(0, 0, 0, 0);
-        if (txnDate < from) return false;
-      }
-      if (dateTo) {
-        const to = new Date(dateTo);
-        to.setHours(23, 59, 59, 999);
-        if (txnDate > to) return false;
-      }
-    }
+    if (!isWithinAccountDateRange(txn.date, dateFrom, dateTo)) return false;
     
     // Search filter
     if (searchQuery.trim()) {
@@ -1464,12 +1452,8 @@ export function AccountDetailDialog({
   // Compute opening balance from transactions before the dateFrom filter
   let openingBalance = 0;
   if (dateFrom && transactions) {
-    const fromDate = new Date(dateFrom);
-    fromDate.setHours(0, 0, 0, 0);
     transactions.forEach(txn => {
-      const txnDate = new Date(txn.date);
-      txnDate.setHours(0, 0, 0, 0);
-      if (txnDate < fromDate) {
+      if (isBeforeAccountDateRange(txn.date, dateFrom)) {
         if (accountType === 'asset' || accountType === 'expense') {
           openingBalance += txn.debit - txn.credit;
         } else {
@@ -1497,11 +1481,15 @@ export function AccountDetailDialog({
               <DateInputPicker
                 date={dateFrom}
                 onDateChange={setDateFrom}
+                liveFilter
+                label="From date"
               />
               <span className="text-sm text-muted-foreground">To</span>
               <DateInputPicker
                 date={dateTo}
                 onDateChange={setDateTo}
+                liveFilter
+                label="To date"
               />
               {(dateFrom || dateTo) && (
                 <button

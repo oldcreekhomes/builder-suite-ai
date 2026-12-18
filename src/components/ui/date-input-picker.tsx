@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "@/hooks/use-toast";
+import { parseCompleteFilterDate } from "@/lib/accountDateFilter";
 
 interface DateInputPickerProps {
   date: Date | undefined;
@@ -14,6 +15,8 @@ interface DateInputPickerProps {
   disabled?: boolean;
   className?: string;
   hideCalendarButton?: boolean;
+  liveFilter?: boolean;
+  label?: string;
 }
 
 export function DateInputPicker({ 
@@ -22,6 +25,8 @@ export function DateInputPicker({
   disabled = false,
   className,
   hideCalendarButton = false,
+  liveFilter = false,
+  label,
 }: DateInputPickerProps) {
   const [inputValue, setInputValue] = React.useState("");
   const [isOpen, setIsOpen] = React.useState(false);
@@ -30,11 +35,21 @@ export function DateInputPicker({
   React.useEffect(() => {
     if (date) {
       setInputValue(format(date, "MM/dd/yyyy"));
+    } else {
+      setInputValue("");
     }
   }, [date]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setInputValue(e.target.value);
+    const value = e.target.value;
+    setInputValue(value);
+    if (liveFilter) {
+      if (!value.trim()) onDateChange(undefined);
+      else {
+        const parsed = parseCompleteFilterDate(value);
+        if (parsed) onDateChange(parsed);
+      }
+    }
   };
 
   const handleInputBlur = () => {
@@ -43,8 +58,10 @@ export function DateInputPicker({
     // Try to parse various date formats
     const formats = ["MM/dd/yyyy", "M/d/yyyy", "MM-dd-yyyy", "M-d-yyyy"];
     let parsedDate: Date | null = null;
+    if (liveFilter) parsedDate = parseCompleteFilterDate(inputValue) ?? null;
 
     for (const formatStr of formats) {
+      if (liveFilter) break;
       try {
         const parsed = parse(inputValue, formatStr, new Date());
         if (isValid(parsed)) {
@@ -88,6 +105,13 @@ export function DateInputPicker({
       value={inputValue}
       onChange={handleInputChange}
       onBlur={handleInputBlur}
+      onKeyDown={(event) => {
+        if (liveFilter && event.key === "Enter") {
+          event.preventDefault();
+          handleInputBlur();
+        }
+      }}
+      aria-label={label}
       onClick={() => hideCalendarButton && !disabled && setIsOpen(true)}
       onFocus={() => hideCalendarButton && !disabled && setIsOpen(true)}
       placeholder="MM/DD/YYYY"
@@ -110,6 +134,7 @@ export function DateInputPicker({
                 size="sm"
                 className="h-9 w-9 p-0"
                 disabled={disabled}
+                aria-label={label ? `Choose ${label.toLowerCase()}` : undefined}
               >
                 <CalendarIcon className="h-4 w-4" />
               </Button>
