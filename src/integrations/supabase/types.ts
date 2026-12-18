@@ -7484,6 +7484,17 @@ export type Database = {
         }
         Returns: boolean
       }
+      update_register_field: {
+        Args: {
+          p_expected: string
+          p_field: string
+          p_line_id: string
+          p_source_id: string
+          p_source_type: string
+          p_value: string
+        }
+        Returns: undefined
+      }
       update_transaction_category: {
         Args: {
           p_account_id?: string

@@ -1,3 +1,5 @@
+import { InlineRegisterCell } from "./InlineRegisterCell";
+import { useAccountingPermissions } from "@/hooks/useAccountingPermissions";
 import { groupBalanceSheetDetailLines } from "@/lib/groupBalanceSheetDetailLines";
 import { getTransactionDescription } from "@/lib/transactionDescription";
 import { isWithinAccountDateRange, isBeforeAccountDateRange } from "@/lib/accountDateFilter";
@@ -131,7 +133,8 @@ export function AccountDetailDialog({
   const { deleteDeposit } = useDeposits();
   const { deleteCreditCard } = useCreditCards();
   const { deleteManualJournalEntry } = useJournalEntries();
-  const { canDeleteBills } = useUserRole();
+  const { canDeleteBills, isOwner, isLoading: roleLoading } = useUserRole();
+  const { canAccessTransactions, canEditBills, isLoading: permissionsLoading } = useAccountingPermissions();
   const queryClient = useQueryClient();
   const prevOpenRef = useRef(open);
   const { isDateLocked, latestClosedDate } = useClosedPeriodCheck(projectId);
@@ -968,6 +971,7 @@ export function AccountDetailDialog({
 
         // For manual journal entries, use the line's own reconciliation data and cost code
         if (line.journal_entries.source_type === 'manual') {
+          reference = line.journal_entries.description || null;
           reconciled = line.reconciled || !!line.reconciliation_id || !!line.reconciliation_date;
           reconciliation_date = line.reconciliation_date;
           // Use the journal entry line's cost code if available
@@ -1577,7 +1581,6 @@ export function AccountDetailDialog({
                   <TableHead className="w-24">Date</TableHead>
                   <TableHead className="w-36">Name</TableHead>
                   <TableHead className="w-52">Account</TableHead>
-                  <TableHead className="w-28">Invoice #</TableHead>
                   <TableHead>Description</TableHead>
                   <TableHead className="w-24 text-right">Amount</TableHead>
                   <TableHead className="w-24 text-right">Balance</TableHead>
@@ -1603,24 +1606,21 @@ export function AccountDetailDialog({
                     }).format(amount);
                   };
 
+                  const editLocked = roleLoading || permissionsLoading || txn.reconciled || txn.status === 'cleared' || isDateLocked(txn.date) || !(isOwner || (txn.source_type === 'bill' || txn.source_type === 'bill_payment' || isConsolidated ? canEditBills : canAccessTransactions));
+                  const inline = (field: Parameters<typeof InlineRegisterCell>[0]['field'], children: React.ReactNode) => <InlineRegisterCell field={field} transaction={txn} locked={editLocked}>{children}</InlineRegisterCell>;
                   return (
                     <TableRow key={txn.line_id} className="h-8 cursor-pointer hover:bg-muted/50" onClick={() => { setSelectedTransaction(txn); setSelectedTransactionBalance(balances[index]); }}>
               <TableCell className="px-2 py-1 whitespace-nowrap">
                 <span className="text-xs">{getTypeLabel(txn.source_type)}</span>
                       </TableCell>
                       <TableCell className="px-2 py-1">
-                        <span className="text-xs">{formatDateSafe(txn.date, 'MM/dd/yyyy')}</span>
+                        {inline('date', <span className="text-xs">{formatDateSafe(txn.date, 'MM/dd/yyyy')}</span>)}
                       </TableCell>
                       <TableCell className="px-2 py-1 max-w-[144px]">
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <span className="text-xs truncate block">{txn.reference || '-'}</span>
-                          </TooltipTrigger>
-                          <TooltipContent>{txn.reference || '-'}</TooltipContent>
-                        </Tooltip>
+                        {inline('name', <span className="text-xs truncate block" title={txn.reference || ''}>{txn.reference || '-'}</span>)}
                       </TableCell>
                       <TableCell className="px-2 py-1 max-w-[208px]">
-                        {isConsolidated && extraCount > 0 ? (
+                        {inline('account', isConsolidated && extraCount > 0 ? (
                           <Tooltip>
                             <TooltipTrigger asChild>
                               <span className="text-xs cursor-help truncate block">
@@ -1675,21 +1675,13 @@ export function AccountDetailDialog({
                             </TooltipTrigger>
                             <TooltipContent>{txn.accountDisplay || '-'}</TooltipContent>
                           </Tooltip>
-                        )}
+                        ))}
                       </TableCell>
                       <TableCell className="px-2 py-1 max-w-0">
-                        <span className="text-xs truncate block" title={txn.invoiceNumber || ''}>{txn.invoiceNumber || '-'}</span>
-                      </TableCell>
-                      <TableCell className="px-2 py-1 max-w-0">
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <span className="text-xs truncate block">{txn.description || '-'}</span>
-                          </TooltipTrigger>
-                          <TooltipContent className="max-w-xs">{txn.description || '-'}</TooltipContent>
-                        </Tooltip>
+                        {inline('description', <span className="text-xs truncate block" title={txn.description || ''}>{txn.description || '-'}</span>)}
                       </TableCell>
               <TableCell className="px-2 py-1 text-right">
-                <span className="text-xs">{formatTransactionAmount(txn, accountType)}</span>
+                {inline('amount', <span className="text-xs">{formatTransactionAmount(txn, accountType)}</span>)}
               </TableCell>
               <TableCell className="px-2 py-1 text-right">
                 <span className="text-xs">{formatAmountWithSign(balances[index])}</span>

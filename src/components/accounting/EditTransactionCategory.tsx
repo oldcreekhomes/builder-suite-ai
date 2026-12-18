@@ -10,8 +10,8 @@ import { batchedIn } from "@/lib/supabasePaginate";
 
 type CategoryLine = { id: string; parentId: string; sourceType: string; project_id: string | null; amount: number; memo: string | null; account_id: string | null; cost_code_id: string | null; label: string };
 
-export function EditTransactionCategory({ sourceType, sourceId, journalEntryId, onClose, onSaved }: {
-  sourceType: string; sourceId: string; journalEntryId: string; onClose: () => void; onSaved: (label: string) => void;
+export function EditTransactionCategory({ sourceType, sourceId, journalEntryId, onClose, onSaved, autoSave = false }: {
+  sourceType: string; sourceId: string; journalEntryId: string; onClose: () => void; onSaved: (label: string) => void; autoSave?: boolean;
 }) {
   const [selectedId, setSelectedId] = useState("");
   const [kind, setKind] = useState<"account" | "cost_code">("account");
@@ -48,18 +48,18 @@ export function EditTransactionCategory({ sourceType, sourceId, journalEntryId, 
   });
   const selected = lines.find(l => l.id === selectedId) || (lines.length === 1 ? lines[0] : undefined);
   const chooseLine = (id: string) => { setSelectedId(id); setText(""); setCategoryId(""); };
-  const save = async () => {
-    if (!selected || !categoryId) return;
+  const save = async (nextId = categoryId, nextText = text) => {
+    if (!selected || !nextId || saving) return;
     setSaving(true);
     try {
       const { error } = await supabase.rpc("update_transaction_category", {
         p_source_type: selected.sourceType, p_source_id: selected.parentId, p_line_id: selected.id,
-        p_account_id: kind === "account" ? categoryId : null, p_cost_code_id: kind === "cost_code" ? categoryId : null,
+        p_account_id: kind === "account" ? nextId : null, p_cost_code_id: kind === "cost_code" ? nextId : null,
       });
       if (error) throw error;
       await Promise.all(["account-transactions", "balance-sheet", "income-statement", "job-costs", "project-budgets", "job-cost-actual-details", "credit-cards", "checks", "deposits", "bills", "bills-for-approval-v3", "bills-for-payment", "journal-entries", "transaction-category-lines"].map(key => queryClient.invalidateQueries({ queryKey: [key] })));
       toast({ title: "Category Updated", description: "The account/category has been updated. Amounts are unchanged." });
-      onSaved(lines[0].id === selected.id ? text : lines[0].label);
+      onSaved(lines[0].id === selected.id ? nextText : lines[0].label);
     } catch (err) {
       toast({ title: "Cannot update category", description: err instanceof Error ? err.message : (err as any)?.message || "Please try again.", variant: "destructive" });
     } finally { setSaving(false); }
@@ -78,11 +78,11 @@ export function EditTransactionCategory({ sourceType, sourceId, journalEntryId, 
           <SelectContent><SelectItem value="account">Account</SelectItem><SelectItem value="cost_code" disabled={!selected.project_id}>Cost Code</SelectItem></SelectContent>
         </Select>
         <fieldset disabled={saving}>
-          {kind === "account" ? <AccountSearchInputInline value={text} onChange={v => { setText(v); setCategoryId(""); }} projectId={selected.project_id || undefined} placeholder="Search account" onAccountSelect={a => { setText(`${a.code} - ${a.name}`); setCategoryId(a.id); }} />
-            : <CostCodeSearchInput value={text} onChange={v => { setText(v); setCategoryId(""); }} placeholder="Search cost code" onCostCodeSelect={c => { setText(`${c.code} - ${c.name}`); setCategoryId(c.id); }} />}
+          {kind === "account" ? <AccountSearchInputInline value={text} onChange={v => { setText(v); setCategoryId(""); }} projectId={selected.project_id || undefined} placeholder="Search account" onAccountSelect={a => { setText(`${a.code} - ${a.name}`); setCategoryId(a.id); if (autoSave) void save(a.id, `${a.code} - ${a.name}`); }} />
+            : <CostCodeSearchInput value={text} onChange={v => { setText(v); setCategoryId(""); }} placeholder="Search cost code" onCostCodeSelect={c => { setText(`${c.code} - ${c.name}`); setCategoryId(c.id); if (autoSave) void save(c.id, `${c.code} - ${c.name}`); }} />}
         </fieldset>
       </>}
     </>}
-    <div className="flex justify-end gap-2"><Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button><Button onClick={save} disabled={saving || !selected || !categoryId}>{saving ? "Saving…" : "Save"}</Button></div>
+    <div className="flex justify-end gap-2"><Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button><Button onClick={() => void save()} disabled={saving || !selected || !categoryId}>{saving ? "Saving…" : "Save"}</Button></div>
   </div>;
 }
