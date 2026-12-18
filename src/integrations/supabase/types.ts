@@ -7484,6 +7484,16 @@ export type Database = {
         }
         Returns: boolean
       }
+      update_transaction_category: {
+        Args: {
+          p_account_id?: string
+          p_cost_code_id?: string
+          p_line_id: string
+          p_source_id: string
+          p_source_type: string
+        }
+        Returns: undefined
+      }
       users_in_same_company: {
         Args: { user1_id: string; user2_id: string }
         Returns: boolean
