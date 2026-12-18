@@ -1843,6 +1843,7 @@ export function AccountDetailDialog({
       accountType={accountType}
       open={!!selectedTransaction}
       onOpenChange={(open) => { if (!open) setSelectedTransaction(null); }}
+      categoryLocked={!!selectedTransaction && isDateLocked(selectedTransaction.date)}
       onEditDescription={() => {
         if (selectedTransaction) {
           setEditDescriptionTxn(selectedTransaction);

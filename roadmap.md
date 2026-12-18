@@ -1,6 +1,7 @@
 # Roadmap
 
 ## In progress
+- [ ] Transaction Details category editing: standard account/cost-code pickers, individual splits, atomic source/ledger save, permissions and lock checks, focused tests and browser check.
 - [x] Internal bill notes: inline team mentions, tenant/job-safe notification history, immediate email dispatch, direct bill links and retries; browser fixture and focused logic/email tests passed. Actual signed-in live email delivery remains unverified (external auth).
 - [x] PO Print PDF rebuilt to prepare and print on the same page (hidden frame) instead of a pop-up tab; browser check with the real brochure + 2 files reached the print screen in 2.26s with no errors. Signed-in real-PO check unavailable (external auth).
 - [x] Investigate the reported 30-second PO print failure: server logs completed the reported PO in about one second; its actual brochure downloaded and printed in a real-row browser check. Public attachment downloads now bypass auth refresh, render/public-download waits are bounded, progress identifies the file/page, and actual errors are preserved/logged. Eight regression tests passed; actual brochure + PO printed in 1.68s with a mocked render response, immediate feedback and no runtime errors. The exact signed-in failure remains unreproduced because external auth prevents sandbox sign-in.

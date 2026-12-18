@@ -19,6 +19,9 @@ import { useUniversalFilePreviewContext } from "@/components/files/UniversalFile
 import { getTransactionDescription as getLatestDescription } from "@/lib/transactionDescription";
 import { useBillPOMatching } from "@/hooks/useBillPOMatching";
 import { POStatusBadge, POStatus } from "@/components/bills/POStatusBadge";
+import { EditTransactionCategory } from "./EditTransactionCategory";
+import { useAccountingPermissions } from "@/hooks/useAccountingPermissions";
+import { useUserRole } from "@/hooks/useUserRole";
 
 interface Transaction {
   source_id: string;
@@ -63,6 +66,7 @@ interface TransactionDetailDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onEditDescription?: () => void;
+  categoryLocked?: boolean;
 }
 
 interface DetailItem {
@@ -81,7 +85,14 @@ export function TransactionDetailDialog({
   open,
   onOpenChange,
   onEditDescription,
+  categoryLocked = false,
 }: TransactionDetailDialogProps) {
+  const [editingCategory, setEditingCategory] = useState(false);
+  const [categoryUpdated, setCategoryUpdated] = useState<string | null>(null);
+  const { canAccessTransactions, canEditBills } = useAccountingPermissions();
+  const { isOwner } = useUserRole();
+  const billCategory = ['bill', 'bill_payment', 'consolidated_bill_payment'].includes(transaction?.source_type);
+  const canEditCategory = !categoryLocked && !transaction?.reconciled && (isOwner || (billCategory ? canEditBills : canAccessTransactions));
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [loadingAttachments, setLoadingAttachments] = useState(false);
   const [originalBillDescription, setOriginalBillDescription] = useState<string | null>(null);
@@ -96,6 +107,8 @@ export function TransactionDetailDialog({
 
   useEffect(() => {
     if (!transaction || !open) {
+      setEditingCategory(false);
+      setCategoryUpdated(null);
       setAttachments([]);
       setOriginalBillDescription(null);
       setOriginalInvoiceNumbers([]);
@@ -495,19 +508,31 @@ export function TransactionDetailDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle className="text-base">Transaction Details</DialogTitle>
+          <DialogTitle className="text-base">{editingCategory ? 'Edit Account / Category' : 'Transaction Details'}</DialogTitle>
           <DialogDescription className="sr-only">
             Full details for this transaction
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3">
+        {editingCategory ? <EditTransactionCategory
+          sourceType={transaction.source_type} sourceId={transaction.source_id} journalEntryId={transaction.journal_entry_id}
+          onClose={() => setEditingCategory(false)}
+          onSaved={(label) => { setEditingCategory(false); setCategoryUpdated(label); }}
+        /> : <div className="space-y-3">
           {/* Detail rows */}
           <div className="grid grid-cols-[120px_1fr] gap-y-2 gap-x-4 text-sm">
             {details.map((item) => (
               <div key={item.label} className="contents">
                 <span className="text-muted-foreground font-medium">{item.label}</span>
-                {item.isDescription && onEditDescription ? (
+                {(item.label === 'Account' || item.label === 'Cost Code') && canEditCategory ? (
+                  <span className="break-words flex items-center gap-1">
+                    {categoryUpdated || item.value}
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild><button aria-label="Account category actions" className="p-0.5 rounded hover:bg-muted ml-1 shrink-0"><MoreHorizontal className="h-4 w-4 text-muted-foreground" /></button></DropdownMenuTrigger>
+                      <DropdownMenuContent align="start"><DropdownMenuItem onClick={() => setEditingCategory(true)}>Edit Account / Category</DropdownMenuItem></DropdownMenuContent>
+                    </DropdownMenu>
+                  </span>
+                ) : item.isDescription && onEditDescription ? (
                   <span className="break-words flex items-center gap-1">
                     {item.value}
                     <DropdownMenu>
@@ -587,7 +612,7 @@ export function TransactionDetailDialog({
               </div>
             )}
           </div>
-        </div>
+        </div>}
       </DialogContent>
     </Dialog>
   );

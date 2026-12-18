@@ -1,0 +1,1 @@
+DO $$ DECLARE d text; BEGIN SELECT pg_get_functiondef('public.update_transaction_category(text,uuid,uuid,uuid,uuid)'::regprocedure) INTO d; d:=replace(d, 'WHEN p_source_type=''deposit'' THEN ''other''', 'WHEN p_source_type=''deposit'' THEN ''revenue'''); EXECUTE d; END $$;
