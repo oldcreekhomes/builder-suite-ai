@@ -1,7 +1,7 @@
 # Roadmap
 
 ## In progress
-- [ ] Inline register editing: Date, Name, Account, Description, Amount; remove Invoice column; atomic saves and lock tests.
+- [x] Inline register editing: Date, Name, Account, Description, Amount; Invoice column removed. Rollback-only source/ledger and lock tests passed; actual register browser fixture exercised all five fields, failed saves, and reconciled locks. Signed-in live save unavailable (external auth).
 - [x] Transaction Details category editing: shared account/cost-code editor, per-split selection, atomic source/ledger save, permissions and closed/reconciled locks. Rollback-only SQL tests and isolated browser checks passed; signed-in live register save remains unverified (external auth).
 - [x] Internal bill notes: inline team mentions, tenant/job-safe notification history, immediate email dispatch, direct bill links and retries; browser fixture and focused logic/email tests passed. Actual signed-in live email delivery remains unverified (external auth).
 - [x] PO Print PDF rebuilt to prepare and print on the same page (hidden frame) instead of a pop-up tab; browser check with the real brochure + 2 files reached the print screen in 2.26s with no errors. Signed-in real-PO check unavailable (external auth).

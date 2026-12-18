@@ -27,7 +27,7 @@ export function InlineRegisterCell({ field, transaction, locked, children }: {
   field: RegisterField; transaction: { source_type: string; source_id: string; journal_entry_id: string; line_id: string; reference: string | null }; locked: boolean; children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const supported = field === "account" || !!mapping[transaction.source_type];
+  const supported = !!mapping[transaction.source_type] || (field === "account" && ["bill_payment", "consolidated_bill_payment"].includes(transaction.source_type));
   const label = field === "account" ? "Account / Category" : field[0].toUpperCase() + field.slice(1);
   if (locked || !supported) return <span className="block truncate" title={locked ? "Closed or reconciled transaction, or editing permission required" : "Use the payment editor to preserve bill allocations"}>{children}</span>;
   return <Popover open={open} onOpenChange={setOpen}>

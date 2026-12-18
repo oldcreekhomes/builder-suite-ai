@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ export function EditTransactionCategory({ sourceType, sourceId, journalEntryId, 
   const [text, setText] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const queryClient = useQueryClient();
   const { data: lines = [], isLoading, error } = useQuery({
     queryKey: ["transaction-category-lines", sourceType, sourceId, journalEntryId],
@@ -49,7 +50,8 @@ export function EditTransactionCategory({ sourceType, sourceId, journalEntryId, 
   const selected = lines.find(l => l.id === selectedId) || (lines.length === 1 ? lines[0] : undefined);
   const chooseLine = (id: string) => { setSelectedId(id); setText(""); setCategoryId(""); };
   const save = async (nextId = categoryId, nextText = text) => {
-    if (!selected || !nextId || saving) return;
+    if (!selected || !nextId || savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     try {
       const { error } = await supabase.rpc("update_transaction_category", {
@@ -62,7 +64,7 @@ export function EditTransactionCategory({ sourceType, sourceId, journalEntryId, 
       onSaved(lines[0].id === selected.id ? nextText : lines[0].label);
     } catch (err) {
       toast({ title: "Cannot update category", description: err instanceof Error ? err.message : (err as any)?.message || "Please try again.", variant: "destructive" });
-    } finally { setSaving(false); }
+    } finally { savingRef.current = false; setSaving(false); }
   };
   return <div className="space-y-4">
     {isLoading ? <p className="text-sm text-muted-foreground">Loading allocations…</p> : error ? <p className="text-sm text-destructive">{error.message}</p> : <>
