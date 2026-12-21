@@ -41,3 +41,4 @@
 - [ ] Journal Entry Memorize button (paused)
 - [x] Representative service areas: editable company-area defaults on Add Company, explicit saving, and all 38 blank existing representatives backfilled; schedule notification and region filters still apply
 - [x] Drawings discipline tabs: Civil first, no All tab, counts, automatic routing and editable upload discipline; 11 tests and isolated browser checks passed, including saved override payload
+- [x] Reconcile? per-job checkbox in Add Account and Chart of Accounts drives the Reconcile Accounts list (rule tests and isolated browser check passed; signed-in check unavailable)

@@ -16,6 +16,8 @@ import { useProjectAccountNames, resolveAccountName } from "@/hooks/useProjectAc
 import { AddProjectAccountDialog } from "@/components/AddProjectAccountDialog";
 import { DeleteConfirmationDialog } from "@/components/ui/delete-confirmation-dialog";
 import { fetchAllRows } from "@/lib/supabasePaginate";
+import { canHaveReconcileSetting, isReconcilable } from "@/lib/reconcilableAccounts";
+import { reconcilableAccountsKey, useProjectReconcileSettings, useSetProjectReconcile } from "@/hooks/useProjectReconcileSettings";
 
 interface ProjectAccountsTabProps {
   projectId: string;
@@ -90,6 +92,7 @@ export function ProjectAccountsTab({ projectId }: ProjectAccountsTabProps) {
       return;
     }
     toast({ title: "Account deleted" });
+    queryClient.invalidateQueries({ queryKey: reconcilableAccountsKey(projectId) });
     queryClient.invalidateQueries({ queryKey: ['accounts-for-project-selection', projectId] });
     queryClient.invalidateQueries({ queryKey: ['balance-sheet'] });
     queryClient.invalidateQueries({ queryKey: ['income-statement'] });
@@ -147,6 +150,8 @@ export function ProjectAccountsTab({ projectId }: ProjectAccountsTabProps) {
     },
   });
   const { data: overrides } = useProjectAccountNames(projectId);
+  const { data: reconcileSettings } = useProjectReconcileSettings(projectId);
+  const setReconcileMutation = useSetProjectReconcile(projectId);
 
   const setNameOverrideMutation = useMutation({
     mutationFn: async ({ accountId, name, originalName }: { accountId: string; name: string; originalName: string }) => {
@@ -203,6 +208,7 @@ export function ProjectAccountsTab({ projectId }: ProjectAccountsTabProps) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['project-account-exclusions', projectId] });
+      queryClient.invalidateQueries({ queryKey: reconcilableAccountsKey(projectId) });
       queryClient.invalidateQueries({ queryKey: ['balance-sheet'] });
       queryClient.invalidateQueries({ queryKey: ['income-statement'] });
     },
@@ -451,6 +457,19 @@ export function ProjectAccountsTab({ projectId }: ProjectAccountsTabProps) {
               ))}
             </SelectContent>
           </Select>
+        )}
+        {canHaveReconcileSetting(account.type) && !isExcluded && (
+          <label className="flex items-center gap-1.5 shrink-0 text-xs text-muted-foreground cursor-pointer">
+            Reconcile?
+            <Checkbox
+              aria-label={`Reconcile ${account.code} - ${displayName}`}
+              checked={isReconcilable(account, reconcileSettings)}
+              disabled={!reconcileSettings || setReconcileMutation.isPending}
+              onCheckedChange={(checked) =>
+                setReconcileMutation.mutate({ accountId: account.id, reconcile: checked === true })
+              }
+            />
+          </label>
         )}
       </div>
     );

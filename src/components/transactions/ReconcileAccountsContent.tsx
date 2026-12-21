@@ -9,6 +9,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useAuth } from "@/hooks/useAuth";
 import { useAccounts } from "@/hooks/useAccounts";
 import { useProjectAccountNames, resolveAccountName } from "@/hooks/useProjectAccountNames";
+import { useProjectReconcilableAccounts } from "@/hooks/useProjectReconcileSettings";
+import { listReconcilableAccounts } from "@/lib/reconcilableAccounts";
 import { useProjectDefaultBankAccountId } from "@/hooks/useProjectDefaultBankAccountId";
 import { useProject } from "@/hooks/useProject";
 import { useBankReconciliation, AllocationBreakdown, InvoiceBreakdown } from "@/hooks/useBankReconciliation";
@@ -228,19 +230,8 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
     return localStorage.getItem(storageKey);
   });
 
-  // Project-scoped account exclusions (Edit Project -> Chart of Accounts)
-  const { data: excludedAccountIds } = useQuery({
-    queryKey: ['project-account-exclusions', projectId],
-    enabled: !!projectId,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('project_account_exclusions')
-        .select('account_id')
-        .eq('project_id', projectId!);
-      if (error) throw error;
-      return new Set((data ?? []).map((r: { account_id: string }) => r.account_id));
-    },
-  });
+  // Accounts this job reconciles (Edit Project -> Chart of Accounts -> Reconcile?)
+  const projectReconcilable = useProjectReconcilableAccounts(projectId);
   const [statementDate, setStatementDate] = useState<Date>();
   const [hideTransactionsAfterDate, setHideTransactionsAfterDate] = useState<Date | undefined>();
   const [beginningBalance, setBeginningBalance] = useState<string>("");
@@ -410,17 +401,17 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
     }
   };
 
-  // Reconcilable accounts: bank + credit card subtypes, active, not excluded for this project
-  const bankAccounts = (accounts ?? []).filter((acc: any) => {
-    if (!acc?.is_active) return false;
-    if (excludedAccountIds && excludedAccountIds.has(acc.id)) return false;
-    return acc.subtype === 'bank' || acc.subtype === 'credit_card';
-  });
+  // Reconcilable accounts: company-wide and job-only accounts marked Reconcile?
+  // for this job (bank and credit card accounts by default).
+  const reconcileListReady = projectId ? projectReconcilable.isReady : (accounts?.length ?? 0) > 0;
+  const bankAccounts: any[] = projectId
+    ? projectReconcilable.accounts
+    : listReconcilableAccounts(accounts as any[], null);
 
   // Prefer the project default bank account over any stale localStorage value.
   // Only keep the saved selection if it's still a valid reconcilable account.
   useEffect(() => {
-    if (!accounts || accounts.length === 0) return;
+    if (!reconcileListReady) return;
     const validIds = new Set(bankAccounts.map((a: any) => a.id));
 
     if (selectedBankAccountId && !validIds.has(selectedBankAccountId)) {
@@ -431,7 +422,7 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
       setSelectedBankAccountId(defaultBankAccountId);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accounts, excludedAccountIds, defaultBankAccountId]);
+  }, [reconcileListReady, bankAccounts, defaultBankAccountId]);
 
 
 

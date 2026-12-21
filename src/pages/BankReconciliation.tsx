@@ -10,6 +10,8 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useAuth } from "@/hooks/useAuth";
 import { useAccounts } from "@/hooks/useAccounts";
+import { useProjectReconcilableAccounts } from "@/hooks/useProjectReconcileSettings";
+import { listReconcilableAccounts } from "@/lib/reconcilableAccounts";
 import { useProject } from "@/hooks/useProject";
 import { useBankReconciliation } from "@/hooks/useBankReconciliation";
 import { format, addMonths, endOfMonth, addDays } from "date-fns";
@@ -94,10 +96,11 @@ const BankReconciliation = () => {
     selectedBankAccountId
   );
 
-  // Filter bank accounts (asset type accounts)
-  const bankAccounts = accounts?.filter(
-    (acc) => acc.type === 'asset' && acc.is_active
-  ) || [];
+  // Accounts this job reconciles (Reconcile? in the job's Chart of Accounts)
+  const projectReconcilable = useProjectReconcilableAccounts(projectId);
+  const bankAccounts: any[] = projectId
+    ? projectReconcilable.accounts
+    : listReconcilableAccounts(accounts as any[], null);
 
   // Calculate totals
   const clearedChecks = transactions?.checks.filter(c => checkedTransactions.has(c.id)) || [];

@@ -42,3 +42,4 @@
 - Add Company explicitly saves representative service areas, inheriting the company's effective areas unless overridden; blank areas hide representatives from regional resource pickers.
 
 - Bill mentions use the saved-note trigger and RLS-checked, atomic, idempotent email dispatch; staged notes keep attribution and prior history.
+- Reconcilable accounts for a job come only from `useProjectReconcilableAccounts` (`src/lib/reconcilableAccounts.ts` rule: saved `project_account_reconcile_settings` row, else bank/credit card subtype) over company-wide plus job-only accounts; one rule keeps both reconciliation screens and the Reconcile? checkboxes in agreement.

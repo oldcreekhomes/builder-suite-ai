@@ -8,6 +8,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
+import { Checkbox } from "@/components/ui/checkbox";
+import { canHaveReconcileSetting, defaultReconcile } from "@/lib/reconcilableAccounts";
+import { reconcilableAccountsKey, reconcileSettingsKey, saveProjectReconcileSetting } from "@/hooks/useProjectReconcileSettings";
 
 type AccountType = 'asset' | 'liability' | 'equity' | 'revenue' | 'expense';
 type AccountSubtype = 'bank' | 'loan' | 'credit_card' | 'equity' | 'other';
@@ -57,6 +60,10 @@ export const AddProjectAccountDialog = ({ projectId, open, onOpenChange, existin
   const [description, setDescription] = useState("");
   const [parentId, setParentId] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
+  // null = follow the account kind (bank and credit card accounts reconcile)
+  const [reconcileChoice, setReconcileChoice] = useState<boolean | null>(null);
+  const showReconcile = canHaveReconcileSetting(type);
+  const reconcile = showReconcile && (reconcileChoice ?? defaultReconcile(subtype || null));
 
   const potentialParents = existingAccounts.filter(
     (a) => !a.parent_id && a.type === type
@@ -88,7 +95,7 @@ export const AddProjectAccountDialog = ({ projectId, open, onOpenChange, existin
   };
 
   const reset = () => {
-    setCode(""); setName(""); setType('equity'); setSubtype(""); setDescription(""); setParentId("");
+    setCode(""); setName(""); setType('equity'); setSubtype(""); setDescription(""); setParentId(""); setReconcileChoice(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -104,7 +111,7 @@ export const AddProjectAccountDialog = ({ projectId, open, onOpenChange, existin
         .single();
       const owner_id = userData?.home_builder_id || user.id;
 
-      const { error } = await supabase
+      const { data: created, error } = await supabase
         .from('accounts')
         .insert({
           owner_id,
@@ -116,11 +123,32 @@ export const AddProjectAccountDialog = ({ projectId, open, onOpenChange, existin
           description: description.trim() || null,
           parent_id: parentId || null,
           is_active: true,
-        } as any);
+        } as any)
+        .select('id')
+        .single();
 
       if (error) throw error;
 
-      toast({ title: "Account added", description: "This account is only available in this project." });
+      let reconcileSaved = true;
+      if (showReconcile && created?.id) {
+        try {
+          await saveProjectReconcileSetting(projectId, created.id, reconcile);
+        } catch {
+          reconcileSaved = false;
+        }
+      }
+
+      if (reconcileSaved) {
+        toast({ title: "Account added", description: "This account is only available in this project." });
+      } else {
+        toast({
+          title: "Account added, Reconcile? not saved",
+          description: "Set Reconcile? for this account in the Chart of Accounts list.",
+          variant: "destructive",
+        });
+      }
+      queryClient.invalidateQueries({ queryKey: reconcileSettingsKey(projectId) });
+      queryClient.invalidateQueries({ queryKey: reconcilableAccountsKey(projectId) });
       queryClient.invalidateQueries({ queryKey: ['accounts-for-project-selection', projectId] });
       queryClient.invalidateQueries({ queryKey: ['balance-sheet'] });
       queryClient.invalidateQueries({ queryKey: ['income-statement'] });
@@ -205,6 +233,18 @@ export const AddProjectAccountDialog = ({ projectId, open, onOpenChange, existin
               </SelectContent>
             </Select>
           </div>
+
+          {showReconcile && (
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="reconcile"
+                checked={reconcile}
+                onCheckedChange={(checked) => setReconcileChoice(checked === true)}
+              />
+              <Label htmlFor="reconcile">Reconcile?</Label>
+              <span className="text-xs text-muted-foreground">Shows this account in Reconcile Accounts.</span>
+            </div>
+          )}
 
           <div className="space-y-2">
             <Label htmlFor="description">Description (Optional)</Label>
