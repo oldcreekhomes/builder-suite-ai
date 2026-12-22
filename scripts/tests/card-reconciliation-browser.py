@@ -46,10 +46,11 @@ async def main():
       if 'id=eq.'+c['id'] in url or 'reconciliation_id=eq.nov' in url:c.update(v)
     else: rows=cards
    elif '/credit_card_lines?' in url: rows=[
-     {'credit_card_id':'Gas','amount':100,'account_id':'a1','cost_code_id':None,'accounts':{'code':'8270','name':'Auto Expense'},'cost_codes':None,'project_lots':None},
-     {'credit_card_id':'Return','amount':29,'account_id':None,'cost_code_id':'c1','accounts':None,'cost_codes':{'code':'6100','name':'Insurance'},'project_lots':None}]
+     {'credit_card_id':'Gas','amount':100,'account_id':'a1','cost_code_id':None,'project_lots':None},
+     {'credit_card_id':'Return','amount':29,'account_id':None,'cost_code_id':'c1','project_lots':None}]
+   elif '/cost_codes?' in url and 'id=in.' in url: rows=[{'id':'c1','code':'6100','name':'Insurance'}]
    elif '/checks?' in url and 'select=id,pay_to' in url: rows=[{'id':'AutoPay','pay_to':'US Bank','bank_account_id':'bank'}]
-   elif '/accounts?' in url and 'select=id,code,name' in url and 'id=in.' in url: rows=[{'id':'bank','code':'1015.1','name':'Checking'}]
+   elif '/accounts?' in url and 'select=id,code,name' in url and 'id=in.' in url: rows=[{'id':'bank','code':'1015.1','name':'Checking'},{'id':'a1','code':'8270','name':'Auto Expense'}]
    elif '/accounts?' in url: rows=accounts
    elif '/users?' in url: rows=[{'id':OWNER,'role':'owner','confirmed':True,'home_builder_id':None}]
    elif '/user_roles?' in url: rows=[{'role':'owner'}]
@@ -90,7 +91,7 @@ async def main():
   rec=page.get_by_test_id('rec')
   try:
    await expect(rec.get_by_label('Beginning Balance',exact=True)).to_have_value('10017.65')
-   await expect(rec.get_by_text('Enter the amount owed exactly as the statement shows it (for example, 44034.11).',exact=True)).to_be_visible()
+   await expect(rec.get_by_text('Enter the amount owed exactly as the statement shows it (for example, 44034.11).',exact=True)).to_have_count(0)
    await rec.get_by_label('Ending Balance',exact=True).fill('10021.65')
    await rec.get_by_role('button',name='Continue',exact=True).click()
    await expect(rec.get_by_role('heading',name='Outstanding Charges',exact=True)).to_be_visible()

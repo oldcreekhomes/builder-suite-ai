@@ -1346,7 +1346,6 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
 
           <div className="lg:col-span-2">
             <Label htmlFor="ending-balance">Ending Balance</Label>
-            {isCardAccount && <p className="text-xs text-muted-foreground">Enter the amount owed exactly as the statement shows it (for example, 44034.11).</p>}
             <Input
               id="ending-balance"
               type="number"

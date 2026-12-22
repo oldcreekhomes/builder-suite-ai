@@ -1272,13 +1272,20 @@ export const useBankReconciliation = () => {
 
         // Where each card charge/refund was coded, same as a bank check's Account column.
         const cardLines = await batchedIn<any>(ids => supabase.from('credit_card_lines')
-          .select(`credit_card_id, amount, account_id, cost_code_id,
-            accounts:account_id (code, name), cost_codes:cost_code_id (code, name), project_lots:lot_id (lot_number)`)
+          .select('credit_card_id, amount, account_id, cost_code_id, project_lots:lot_id (lot_number)')
           .in('credit_card_id', ids), cardIds);
+        // credit_card_lines has no database relationship to accounts or cost codes,
+        // so their labels are looked up by id rather than joined.
+        const idsOf = (key: string) => [...new Set(cardLines.map(l => l[key]).filter(Boolean))] as string[];
+        const [lineAccounts, lineCostCodes] = await Promise.all([
+          batchedIn<any>(ids => supabase.from('accounts').select('id, code, name').in('id', ids), idsOf('account_id')),
+          batchedIn<any>(ids => supabase.from('cost_codes').select('id, code, name').in('id', ids), idsOf('cost_code_id')),
+        ]);
+        const labelById = { accounts: new Map(lineAccounts.map(a => [a.id, a])), cost_codes: new Map(lineCostCodes.map(c => [c.id, c])) };
         const cardAllocations = (cardId: string, kind: 'cost_codes' | 'accounts') => {
           const byKey = new Map<string, AllocationBreakdown>();
           for (const l of cardLines) {
-            const target = l[kind] as { code: string; name: string } | null;
+            const target = labelById[kind].get(kind === 'accounts' ? l.account_id : l.cost_code_id) as { code: string; name: string } | undefined;
             if (l.credit_card_id !== cardId || !target) continue;
             const entry = byKey.get(target.code) || { code: target.code, name: target.name, lots: [], total: 0 };
             entry.lots.push({ name: l.project_lots?.lot_number || 'No Lot', amount: Number(l.amount) });
