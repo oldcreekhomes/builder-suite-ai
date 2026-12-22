@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { batchedIn } from "@/lib/supabasePaginate";
+import { buildAccountReconciliationRows } from "@/lib/reconciliationAccountRows";
+import { batchedIn, fetchAllRows } from "@/lib/supabasePaginate";
 import { pickPaymentJournalEntries, PAYMENT_JE_MATCH_WINDOW_DAYS } from "@/lib/reconciliationPaymentRows";
 import { useToast } from "@/hooks/use-toast";
 import { toDateLocal } from "@/utils/dateOnly";
@@ -34,7 +35,7 @@ export interface InvoiceBreakdown {
 interface ReconciliationTransaction {
   id: string;
   date: string;
-  type: 'check' | 'deposit' | 'bill_payment' | 'consolidated_bill_payment' | 'journal_entry';
+  type: 'check' | 'deposit' | 'bill_payment' | 'consolidated_bill_payment' | 'journal_entry' | 'credit_card';
   payee?: string;
   source?: string;
   reference_number?: string;
@@ -44,6 +45,7 @@ interface ReconciliationTransaction {
   reconciliation_id?: string;
   // For journal entries, we need the line id to mark as reconciled
   journal_entry_line_id?: string;
+  journal_entry_line_ids?: string[];
   // Cost code allocations for checks/bill payments
   allocations?: AllocationBreakdown[];
   // For consolidated bill payments - per-invoice cost code + lot breakdown
@@ -1238,12 +1240,39 @@ export const useBankReconciliation = () => {
           };
         });
 
+        // Read the selected account's posted ledger side, not the payment's bank
+        // header. This includes card charges/refunds and checks paid TO a card.
+        const accountLines = await fetchAllRows<any>(() => {
+          let query = supabase.from('journal_entry_lines').select(`
+            id, journal_entry_id, debit, credit, project_id, reconciled, reconciliation_id,
+            journal_entries!inner(id, entry_date, description, source_type, source_id)
+          `).eq('account_id', bankAccountId)
+            .eq('journal_entries.is_reversal', false)
+            .is('journal_entries.reversed_at', null)
+            .is('journal_entries.reversed_by_id', null)
+            .eq('is_reversal', false)
+            .in('journal_entries.source_type', ['credit_card', 'check', 'deposit'])
+            .order('id');
+          return projectId ? query.eq('project_id', projectId) : query.is('project_id', null);
+        });
+        const cardIds = [...new Set(accountLines.filter(l => l.journal_entries.source_type === 'credit_card')
+          .map(l => l.journal_entries.source_id))].filter(Boolean) as string[];
+        const cardHeaders = await batchedIn<any>(ids => supabase.from('credit_cards')
+          .select('id, vendor, reconciled, reconciliation_id').in('id', ids), cardIds);
+        const accountRows = buildAccountReconciliationRows(accountLines, {
+          projectId, cutoffDate, validReconciliationIds,
+          existingCheckIds: new Set(checkTransactions.map(t => t.id)),
+          existingDepositIds: new Set(depositTransactions.map(t => t.id)),
+          cardHeaders,
+        });
+
         // Combine checks, bill payments, consolidated bill payments, and journal entry credits (all are money out)
         const allChecksAndPayments = [
           ...checkTransactions, 
           ...billPaymentTransactions,
           ...consolidatedBillPaymentTransactions,
-          ...manualJournalCredits
+          ...manualJournalCredits,
+          ...accountRows.checks
         ].sort((a, b) => 
           toDateLocal(a.date).getTime() - toDateLocal(b.date).getTime()
         );
@@ -1251,7 +1280,8 @@ export const useBankReconciliation = () => {
         // Combine deposits and journal entry debits (all are money in)
         const allDeposits = [
           ...depositTransactions,
-          ...manualJournalDebits
+          ...manualJournalDebits,
+          ...accountRows.deposits
         ].sort((a, b) => 
           toDateLocal(a.date).getTime() - toDateLocal(b.date).getTime()
         );
@@ -1339,12 +1369,14 @@ export const useBankReconciliation = () => {
       reconciled,
       reconciliationId,
       reconciliationDate,
+      journalEntryLineIds,
     }: {
-      type: 'check' | 'deposit' | 'bill_payment' | 'consolidated_bill_payment' | 'journal_entry';
+      type: 'check' | 'deposit' | 'bill_payment' | 'consolidated_bill_payment' | 'journal_entry' | 'credit_card';
       id: string;
       reconciled: boolean;
       reconciliationId?: string;
       reconciliationDate?: string;
+      journalEntryLineIds?: string[];
     }) => {
       if (type === 'check') {
         const { error } = await supabase
@@ -1481,6 +1513,17 @@ export const useBankReconciliation = () => {
             }
           }
         }
+      } else if (type === 'credit_card') {
+        const { error } = await supabase.from('credit_cards').update({
+          reconciled, reconciliation_id: reconciliationId || null,
+          reconciliation_date: reconciliationDate || null,
+        }).eq('id', id);
+        if (error) throw error;
+        const { error: lineError } = await supabase.from('journal_entry_lines').update({
+          reconciled, reconciliation_id: reconciliationId || null,
+          reconciliation_date: reconciliationDate || null,
+        }).in('id', journalEntryLineIds || []);
+        if (lineError) throw lineError;
       } else if (type === 'journal_entry') {
         // For journal entries, update the journal_entry_lines table
         const { error } = await supabase
@@ -1490,13 +1533,14 @@ export const useBankReconciliation = () => {
             reconciliation_id: reconciliationId || null,
             reconciliation_date: reconciliationDate || null,
           })
-          .eq('id', id);
+          .in('id', journalEntryLineIds?.length ? journalEntryLineIds : [id]);
         if (error) throw error;
       }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['reconciliation-transactions'] });
       queryClient.invalidateQueries({ queryKey: ['account-transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['credit-cards'] });
     },
     onError: (error: Error) => {
       toast({
@@ -1939,6 +1983,12 @@ export const useBankReconciliation = () => {
       
       if (billPaymentsError) throw billPaymentsError;
 
+      // Card headers lock their transaction editor and must be cleared on undo.
+      const { error: cardError } = await supabase.from('credit_cards')
+        .update({ reconciled: false, reconciliation_id: null, reconciliation_date: null })
+        .eq('reconciliation_id', reconciliationId);
+      if (cardError) throw cardError;
+
       // 6. Delete the reconciliation record
       const { error: deleteError } = await supabase
         .from('bank_reconciliations')
@@ -1985,6 +2035,8 @@ export const useBankReconciliation = () => {
       queryClient.invalidateQueries({ queryKey: ['bank-reconciliations'] });
       queryClient.invalidateQueries({ queryKey: ['latest-bank-reconciliations'] });
       queryClient.invalidateQueries({ queryKey: ['reconciliation-transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['credit-cards'] });
+      queryClient.invalidateQueries({ queryKey: ['account-transactions'] });
       toast({
         title: "Reconciliation Undone",
         description: "The reconciliation has been reversed and transactions are now editable.",

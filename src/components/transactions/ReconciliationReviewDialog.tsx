@@ -5,7 +5,8 @@ import { UniversalFilePreviewProvider } from "@/components/files/UniversalFilePr
 import { supabase } from "@/integrations/supabase/client";
 import { formatDateSafe } from "@/utils/dateOnly";
 import { buildPaymentRow, shouldCountLooseLine, type SavedPaymentRef } from "@/lib/reconciliationPaymentRows";
-import { batchedIn } from "@/lib/supabasePaginate";
+import { buildAccountReconciliationRows } from "@/lib/reconciliationAccountRows";
+import { batchedIn, fetchAllRows } from "@/lib/supabasePaginate";
 import {
   Dialog,
   DialogContent,
@@ -26,6 +27,7 @@ interface ReconciliationReviewDialogProps {
     statement_beginning_balance: number;
     statement_ending_balance: number;
     notes?: string;
+    project_id?: string | null;
   } | null;
   bankAccountId: string | null;
 }
@@ -55,7 +57,7 @@ interface ClearedTransaction {
   costCodeBreakdown?: BreakdownEntry[];
   sourceBreakdown?: BreakdownEntry[];
   amount: number;
-  type: 'check' | 'deposit' | 'bill_payment' | 'journal_entry';
+  type: 'check' | 'deposit' | 'bill_payment' | 'journal_entry' | 'credit_card';
   _txn?: ClickTxn;
 }
 
@@ -109,9 +111,19 @@ export function ReconciliationReviewDialog({
   bankAccountId,
 }: ReconciliationReviewDialogProps) {
   const reconciliationId = reconciliation?.id;
+  const { data: reviewedAccount } = useQuery({
+    queryKey: ['reconciliation-review-account', bankAccountId],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('accounts').select('subtype').eq('id', bankAccountId).single();
+      if (error) throw error;
+      return data;
+    },
+    enabled: open && !!bankAccountId,
+  });
+  const isCardAccount = reviewedAccount?.subtype === 'credit_card';
 
   const { data, isLoading } = useQuery({
-    queryKey: ['reconciliation-transactions-by-id', 'v2', reconciliationId],
+    queryKey: ['reconciliation-transactions-by-id', 'v3', reconciliationId, bankAccountId],
     queryFn: async () => {
       if (!reconciliationId || !bankAccountId) {
         return { checks: [], deposits: [], billPayments: [], journalEntries: [] };
@@ -273,7 +285,7 @@ export function ReconciliationReviewDialog({
       // ----- All bank-account JE lines for this reconciliation -----
       // Used for manual JE transactions AND to enrich checks/deposits with
       // journal_entry_id, line_id, debit/credit, created_at for the detail dialog.
-      const { data: jeLines } = await supabase
+      const jeLines = await fetchAllRows<any>(() => supabase
         .from('journal_entry_lines')
         .select(`
           id,
@@ -282,6 +294,7 @@ export function ReconciliationReviewDialog({
           memo,
           cost_code_id,
           journal_entry_id,
+          project_id, reconciled, reconciliation_id,
           created_at,
           journal_entries!inner (
             id,
@@ -292,7 +305,7 @@ export function ReconciliationReviewDialog({
           )
         `)
         .eq('reconciliation_id', reconciliationId)
-        .eq('account_id', bankAccountId);
+        .eq('account_id', bankAccountId).order('id'));
 
       // Map source_type:source_id -> ClickTxn for check/deposit lookup
       const sourceTxnMap = new Map<string, ClickTxn>();
@@ -472,6 +485,31 @@ export function ReconciliationReviewDialog({
           },
         };
       });
+
+      // The saved ledger side also contains card charges/refunds and payments
+      // made from another bank account. Do not re-count check/deposit headers.
+      const savedCardIds = [...new Set(jeLines.filter(l => l.journal_entries.source_type === 'credit_card')
+        .map(l => l.journal_entries.source_id))] as string[];
+      const savedCards = await batchedIn<any>(ids => supabase.from('credit_cards')
+        .select('id, vendor, reconciled, reconciliation_id').in('id', ids), savedCardIds);
+      const savedAccountRows = buildAccountReconciliationRows(jeLines, {
+        projectId: reconciliation?.project_id || null, cutoffDate: null,
+        validReconciliationIds: new Set(),
+        existingCheckIds: new Set(checkIds), existingDepositIds: new Set(depositIds), cardHeaders: savedCards,
+      });
+      for (const [rows, sign] of [[savedAccountRows.checks, 1], [savedAccountRows.deposits, -1]] as const) {
+        for (const row of rows) {
+          const line = jeLines.find(l => row.journal_entry_line_ids.includes(l.id));
+          journalEntryTransactions.push({
+            id: row.id, date: row.date, payee: row.payee, amount: sign * row.amount,
+            type: row.type, description: line?.memo || undefined,
+            _txn: line ? { source_type: line.journal_entries.source_type,
+              source_id: line.journal_entries.source_id, line_id: line.id,
+              journal_entry_id: line.journal_entry_id, debit: Number(line.debit), credit: Number(line.credit),
+              created_at: line.created_at } : undefined,
+          });
+        }
+      }
 
       // Attach _txn to bill payment rows from the JE map
       billPayments = billPayments.map((bp: any) => {
@@ -732,7 +770,7 @@ export function ReconciliationReviewDialog({
                 {/* Checks & Bill Payments (Debits) */}
                 <div>
                   <div className="flex justify-between items-center mb-3">
-                    <h3 className="font-semibold text-base">Checks & Bill Payments Cleared</h3>
+                    <h3 className="font-semibold text-base">{isCardAccount ? 'Charges Cleared' : 'Checks & Bill Payments Cleared'}</h3>
                     <span className="text-sm font-medium text-destructive">
                       Total: {formatCurrency(totalDebits)}
                     </span>
@@ -773,7 +811,7 @@ export function ReconciliationReviewDialog({
                                 {t.date ? formatDateSafe(t.date, "MM/dd/yyyy") : '-'}
                               </td>
                               <td className="p-2 whitespace-nowrap">
-                                {t.type === 'bill_payment' ? 'Pmt' :
+                                {t.type === 'credit_card' ? 'Charge' : t.type === 'bill_payment' ? 'Pmt' :
                                  t.type === 'journal_entry' ? 'JE' : 'Check'}
                               </td>
                               <td className="p-2 truncate" title={t.payee}>{t.payee}</td>
@@ -805,7 +843,7 @@ export function ReconciliationReviewDialog({
                 {/* Deposits (Credits) */}
                 <div>
                   <div className="flex justify-between items-center mb-3">
-                    <h3 className="font-semibold text-base">Deposits Cleared</h3>
+                    <h3 className="font-semibold text-base">{isCardAccount ? 'Payments & Refunds Cleared' : 'Deposits Cleared'}</h3>
                     <span className="text-sm font-medium text-green-600">
                       Total: {formatCurrency(totalCredits)}
                     </span>
@@ -842,7 +880,7 @@ export function ReconciliationReviewDialog({
                                 {t.date ? formatDateSafe(t.date, "MM/dd/yyyy") : '-'}
                               </td>
                               <td className="p-2 whitespace-nowrap">
-                                {t.type === 'journal_entry' ? 'JE' : 'Deposit'}
+                                {t.type === 'credit_card' ? 'Refund' : t._txn?.source_type === 'check' ? 'Pmt' : t.type === 'journal_entry' ? 'JE' : 'Deposit'}
                               </td>
                               <td className="p-2 truncate" title={t.payee}>{t.payee}</td>
                               <td className="p-2 overflow-hidden" onClick={(e) => e.stopPropagation()}>
@@ -871,11 +909,11 @@ export function ReconciliationReviewDialog({
                       <span className="font-medium">{formatCurrency(beginningBalance)}</span>
                     </div>
                     <div className="flex justify-between text-green-600">
-                      <span>+ Deposits Cleared:</span>
+                      <span>+ {isCardAccount ? 'Payments & Refunds' : 'Deposits'} Cleared:</span>
                       <span className="font-medium">+{formatCurrency(totalCredits)}</span>
                     </div>
                     <div className="flex justify-between text-destructive">
-                      <span>- Checks & Bill Payments Cleared:</span>
+                      <span>- {isCardAccount ? 'Charges' : 'Checks & Bill Payments'} Cleared:</span>
                       <span className="font-medium">-{formatCurrency(totalDebits)}</span>
                     </div>
                     <Separator className="my-2" />

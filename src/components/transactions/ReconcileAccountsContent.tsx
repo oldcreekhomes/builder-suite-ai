@@ -1,3 +1,4 @@
+import { calculateReconciledBalance } from "@/lib/reconciliationAccountRows";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -60,32 +61,6 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
-
-type ReconciliationSide = {
-  id: string;
-  amount: number;
-};
-
-// Reconciliation arithmetic is kept in cents so every transaction type that
-// the hook classifies as money-in or money-out follows one canonical formula.
-function calculateReconciledBalance(
-  beginningBalance: number,
-  checkedIds: Set<string>,
-  moneyOut: ReconciliationSide[],
-  moneyIn: ReconciliationSide[],
-) {
-  const beginningCents = Math.round(beginningBalance * 100);
-  const moneyOutCents = moneyOut.reduce(
-    (sum, transaction) => checkedIds.has(transaction.id) ? sum + Math.round(Number(transaction.amount) * 100) : sum,
-    0,
-  );
-  const moneyInCents = moneyIn.reduce(
-    (sum, transaction) => checkedIds.has(transaction.id) ? sum + Math.round(Number(transaction.amount) * 100) : sum,
-    0,
-  );
-
-  return (beginningCents + moneyInCents - moneyOutCents) / 100;
-}
 
 // Helper to get allocation display text and determine if tooltip is needed
 // Project-specific account names keyed by account code (set by ReconcileAccountsContent)
@@ -308,7 +283,7 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
     selectedBankAccountId
   );
 
-  const { data: transactions, isLoading: transactionsLoading } = useReconciliationTransactions(
+  const { data: transactions, isLoading: transactionsLoading, error: transactionsError } = useReconciliationTransactions(
     projectId || null,
     selectedBankAccountId
   );
@@ -425,6 +400,8 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
   }, [reconcileListReady, bankAccounts, defaultBankAccountId]);
 
 
+
+  const isCardAccount = bankAccounts.find(a => a.id === selectedBankAccountId)?.subtype === 'credit_card';
 
   const clearedChecks = transactions?.checks.filter(c => checkedTransactions.has(c.id)) || [];
   const clearedDeposits = transactions?.deposits.filter(d => checkedTransactions.has(d.id)) || [];
@@ -767,7 +744,7 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
     hasUnsavedChangesRef.current = true;
   };
 
-  const handleUpdateTransaction = async (id: string, type: 'check' | 'deposit' | 'bill_payment' | 'consolidated_bill_payment' | 'journal_entry', field: string, value: any) => {
+  const handleUpdateTransaction = async (id: string, type: 'check' | 'deposit' | 'bill_payment' | 'consolidated_bill_payment' | 'journal_entry' | 'credit_card', field: string, value: any) => {
     try {
       if (type === 'check') {
         await updateCheckTransaction.mutateAsync({ id, field, value });
@@ -968,6 +945,7 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
             markTransactionReconciled.mutateAsync({
               type: check.type,
               id: check.id,
+              journalEntryLineIds: check.journal_entry_line_ids,
               reconciled: shouldBeReconciled,
               reconciliationId: shouldBeReconciled ? reconciliationId! : undefined,
               reconciliationDate: shouldBeReconciled ? targetDateStr : undefined,
@@ -983,6 +961,7 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
             markTransactionReconciled.mutateAsync({
               type: deposit.type,
               id: deposit.id,
+              journalEntryLineIds: deposit.journal_entry_line_ids,
               reconciled: shouldBeReconciled,
               reconciliationId: shouldBeReconciled ? reconciliationId! : undefined,
               reconciliationDate: shouldBeReconciled ? targetDateStr : undefined,
@@ -1364,6 +1343,7 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
 
           <div className="lg:col-span-2">
             <Label htmlFor="ending-balance">Ending Balance</Label>
+            {isCardAccount && <p className="text-xs text-muted-foreground">Enter the amount owed as a negative balance (for example, -44034.11).</p>}
             <Input
               id="ending-balance"
               type="number"
@@ -1404,7 +1384,9 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
 
             <Separator className="my-6" />
 
-            {!initialCheckedTransactionsLoaded ? (
+            {transactionsError ? (
+              <p role="alert" className="text-destructive">Unable to load transactions. Please reopen Reconcile Accounts to try again.</p>
+            ) : !initialCheckedTransactionsLoaded ? (
               <div className="flex items-center justify-center py-8">
                 <Loader2 className="h-5 w-5 animate-spin text-muted-foreground mr-2" />
                 <p className="text-muted-foreground">Restoring your reconciliation...</p>
@@ -1415,13 +1397,13 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
                   No unreconciled transactions found for this account.
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  Checks/Bill Payments: {transactions?.checks.length || 0}, Deposits: {transactions?.deposits.length || 0}
+                  {isCardAccount ? 'Charges' : 'Checks/Bill Payments'}: {transactions?.checks.length || 0}, {isCardAccount ? 'Payments/Refunds' : 'Deposits'}: {transactions?.deposits.length || 0}
                 </p>
               </div>
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
                 <div>
-                  <h3 className="text-lg font-semibold mb-3">Outstanding Checks & Bill Payments</h3>
+                  <h3 className="text-lg font-semibold mb-3">{isCardAccount ? 'Outstanding Charges' : 'Outstanding Checks & Bill Payments'}</h3>
                   <div className="border rounded-lg overflow-hidden">
                     <table className="w-full table-fixed">
                       <colgroup>
@@ -1509,6 +1491,7 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
                               <td className="px-0 py-2 whitespace-nowrap overflow-hidden">
                                 <InlineEditCell
                                   value={check.date}
+                                  readOnly={check.type === 'journal_entry' || check.type === 'credit_card'}
                                   type="date"
                                   onSave={(value) => handleUpdateTransaction(check.id, check.type, 'date', value)}
                                    displayFormat={(date) => formatDateSafe(date, "MM/dd/yyyy")}
@@ -1536,6 +1519,7 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
                               <td className="pl-2 pr-2 py-2 text-left whitespace-nowrap">
                                 <InlineEditCell
                                   value={check.amount.toString()}
+                                  readOnly={check.type === 'journal_entry' || check.type === 'credit_card'}
                                   type="number"
                                   onSave={(value) => handleUpdateTransaction(check.id, check.type, 'amount', value)}
                                   displayFormat={(val) => formatCurrency(parseFloat(val))}
@@ -1550,7 +1534,7 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
                 </div>
 
                 <div>
-                  <h3 className="text-lg font-semibold mb-3">Outstanding Deposits</h3>
+                  <h3 className="text-lg font-semibold mb-3">{isCardAccount ? 'Outstanding Payments & Refunds' : 'Outstanding Deposits'}</h3>
                   <div className="border rounded-lg overflow-hidden">
                     <table className="w-full table-fixed">
                       <colgroup>
@@ -1638,8 +1622,9 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
                               <td className="px-0 py-2 whitespace-nowrap overflow-hidden">
                                 <InlineEditCell
                                   value={deposit.date}
+                                  readOnly={deposit.type === 'journal_entry' || deposit.type === 'credit_card'}
                                   type="date"
-                                  onSave={(value) => handleUpdateTransaction(deposit.id, 'deposit', 'date', value)}
+                                  onSave={(value) => handleUpdateTransaction(deposit.id, deposit.type, 'date', value)}
                                   displayFormat={(date) => formatDateSafe(date, "MM/dd/yyyy")}
                                 />
                               </td>
@@ -1661,8 +1646,9 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
                               <td className="pl-2 pr-2 py-2 text-left whitespace-nowrap">
                                 <InlineEditCell
                                   value={deposit.amount.toString()}
+                                  readOnly={deposit.type === 'journal_entry' || deposit.type === 'credit_card'}
                                   type="number"
-                                  onSave={(value) => handleUpdateTransaction(deposit.id, 'deposit', 'amount', value)}
+                                  onSave={(value) => handleUpdateTransaction(deposit.id, deposit.type, 'amount', value)}
                                   displayFormat={(val) => formatCurrency(parseFloat(val))}
                                   className="px-0 w-full text-left"
                                 />
@@ -1681,11 +1667,11 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
                       <span className="font-semibold">{formatCurrency(parseFloat(beginningBalance || "0"))}</span>
                     </div>
                     <div className="flex justify-between text-green-600">
-                      <span>Plus: Deposits Cleared ({clearedDeposits.length}):</span>
+                      <span>Plus: {isCardAccount ? 'Payments & Refunds' : 'Deposits'} Cleared ({clearedDeposits.length}):</span>
                       <span className="font-semibold">+{formatCurrency(totalClearedDeposits)}</span>
                     </div>
                     <div className="flex justify-between text-red-600">
-                      <span>Minus: Checks & Bill Payments Cleared ({clearedChecks.length}):</span>
+                      <span>Minus: {isCardAccount ? 'Charges' : 'Checks & Bill Payments'} Cleared ({clearedChecks.length}):</span>
                       <span className="font-semibold">-{formatCurrency(totalClearedChecks)}</span>
                     </div>
                     <Separator />
@@ -1929,9 +1915,9 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
               This will mark all transactions from this reconciliation as unreconciled and delete the reconciliation record. 
               This action cannot be undone.
               {selectedReconciliationToUndo && (
-                <div className="mt-2 text-sm">
+                <span className="mt-2 block text-sm">
                   <strong>Statement Date:</strong> {formatDateSafe(selectedReconciliationToUndo.statement_date, "MM/dd/yyyy")}
-                </div>
+                </span>
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -1956,9 +1942,9 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
               This will mark all transactions from this reconciliation as unreconciled and delete the in-progress record. 
               The transactions will become available for reconciliation again.
               {reconciliationToDiscard && (
-                <div className="mt-2 text-sm">
+                <span className="mt-2 block text-sm">
                   <strong>Statement Date:</strong> {formatDateSafe(reconciliationToDiscard.statement_date, "MM/dd/yyyy")}
-                </div>
+                </span>
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>

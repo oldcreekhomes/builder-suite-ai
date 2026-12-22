@@ -1,3 +1,4 @@
+import { calculateReconciledBalance } from "@/lib/reconciliationAccountRows";
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { AppSidebar } from "@/components/AppSidebar";
@@ -91,7 +92,7 @@ const BankReconciliation = () => {
     selectedBankAccountId
   );
 
-  const { data: transactions, isLoading: transactionsLoading } = useReconciliationTransactions(
+  const { data: transactions, isLoading: transactionsLoading, error: transactionsError } = useReconciliationTransactions(
     projectId || null,
     selectedBankAccountId
   );
@@ -102,6 +103,8 @@ const BankReconciliation = () => {
     ? projectReconcilable.accounts
     : listReconcilableAccounts(accounts as any[], null);
 
+  const isCardAccount = bankAccounts.find(a => a.id === selectedBankAccountId)?.subtype === 'credit_card';
+
   // Calculate totals
   const clearedChecks = transactions?.checks.filter(c => checkedTransactions.has(c.id)) || [];
   const clearedDeposits = transactions?.deposits.filter(d => checkedTransactions.has(d.id)) || [];
@@ -109,10 +112,9 @@ const BankReconciliation = () => {
   const totalClearedChecks = clearedChecks.reduce((sum, c) => sum + c.amount, 0);
   const totalClearedDeposits = clearedDeposits.reduce((sum, d) => sum + d.amount, 0);
   
-  const calculatedEndingBalance = 
-    parseFloat(beginningBalance || "0") + totalClearedDeposits - totalClearedChecks;
-  
-  const difference = calculatedEndingBalance - parseFloat(endingBalance || "0");
+  const calculatedEndingBalance = calculateReconciledBalance(Number(beginningBalance) || 0,
+    checkedTransactions, transactions?.checks || [], transactions?.deposits || []);
+  const difference = Math.round((calculatedEndingBalance - (Number(endingBalance) || 0)) * 100) / 100;
 
   // Load previously reconciled transactions
   useEffect(() => {
@@ -139,7 +141,7 @@ const BankReconciliation = () => {
     });
   };
 
-  const handleUpdateTransaction = async (id: string, type: 'check' | 'deposit' | 'bill_payment' | 'consolidated_bill_payment' | 'journal_entry', field: string, value: any) => {
+  const handleUpdateTransaction = async (id: string, type: 'check' | 'deposit' | 'bill_payment' | 'consolidated_bill_payment' | 'journal_entry' | 'credit_card', field: string, value: any) => {
     try {
       if (type === 'check') {
         await updateCheckTransaction.mutateAsync({ id, field, value });
@@ -177,6 +179,7 @@ const BankReconciliation = () => {
         difference: difference,
         status: 'in_progress' as const,
         notes,
+        checked_transaction_ids: Array.from(checkedTransactions),
       };
 
       if (currentReconciliationId) {
@@ -198,7 +201,7 @@ const BankReconciliation = () => {
       return;
     }
 
-    if (Math.abs(difference) > 0.01) {
+    if (difference !== 0) {
       alert(`The difference must be $0.00 to complete reconciliation. Current difference: $${difference.toFixed(2)}`);
       return;
     }
@@ -218,6 +221,7 @@ const BankReconciliation = () => {
         completed_at: new Date().toISOString(),
         completed_by: user!.id,
         notes,
+        checked_transaction_ids: Array.from(checkedTransactions),
       };
 
       let reconciliationId = currentReconciliationId;
@@ -240,8 +244,9 @@ const BankReconciliation = () => {
         if (check.reconciled !== shouldBeReconciled) {
           promises.push(
             markTransactionReconciled.mutateAsync({
-              type: 'check',
+              type: check.type,
               id: check.id,
+              journalEntryLineIds: check.journal_entry_line_ids,
               reconciled: shouldBeReconciled,
               reconciliationId: shouldBeReconciled ? reconciliationId! : undefined,
               reconciliationDate: shouldBeReconciled ? dateStr : undefined,
@@ -255,8 +260,9 @@ const BankReconciliation = () => {
         if (deposit.reconciled !== shouldBeReconciled) {
           promises.push(
             markTransactionReconciled.mutateAsync({
-              type: 'deposit',
+              type: deposit.type,
               id: deposit.id,
+              journalEntryLineIds: deposit.journal_entry_line_ids,
               reconciled: shouldBeReconciled,
               reconciliationId: shouldBeReconciled ? reconciliationId! : undefined,
               reconciliationDate: shouldBeReconciled ? dateStr : undefined,
@@ -411,6 +417,7 @@ const BankReconciliation = () => {
 
                 <div className="lg:col-span-3">
                   <Label htmlFor="ending-balance">Ending Balance</Label>
+            {isCardAccount && <p className="text-xs text-muted-foreground">Enter the amount owed as a negative balance (for example, -44034.11).</p>}
                   <Input
                     id="ending-balance"
                     type="number"
@@ -429,13 +436,13 @@ const BankReconciliation = () => {
                   <Separator className="my-6" />
 
                   {/* Transactions */}
-                  {transactionsLoading ? (
+                  {transactionsError ? <p role="alert" className="text-destructive">Unable to load transactions. Please reopen Reconcile Accounts to try again.</p> : transactionsLoading ? (
                     <div>Loading transactions...</div>
                   ) : (
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
                       {/* Outstanding Checks */}
                       <div>
-                        <h3 className="text-lg font-semibold mb-3">Outstanding Checks</h3>
+                        <h3 className="text-lg font-semibold mb-3">{isCardAccount ? 'Outstanding Charges' : 'Outstanding Checks'}</h3>
                         <div className="border rounded-lg overflow-hidden">
                           <table className="w-full">
                             <thead className="bg-muted">
@@ -461,6 +468,7 @@ const BankReconciliation = () => {
                   <td className="p-2">
                     <InlineEditCell
                       value={check.date}
+                                  readOnly={check.type === 'journal_entry' || check.type === 'credit_card'}
                       type="date"
                       onSave={(value) => handleUpdateTransaction(check.id, check.type, 'date', value)}
                        displayFormat={(date) => formatDateSafe(date, "MM/dd/yyyy")}
@@ -469,6 +477,7 @@ const BankReconciliation = () => {
                                     <td className="p-2">
                                       <InlineEditCell
                                         value={check.reference_number || ''}
+                                        readOnly={check.type === 'journal_entry' || check.type === 'credit_card'}
                                         type="text"
                                         onSave={(value) => handleUpdateTransaction(check.id, check.type, 'reference_number', value)}
                                       />
@@ -477,6 +486,7 @@ const BankReconciliation = () => {
                                     <td className="p-2 text-right">
                                       <InlineEditCell
                                         value={check.amount.toString()}
+                                  readOnly={check.type === 'journal_entry' || check.type === 'credit_card'}
                                         type="number"
                                         onSave={(value) => handleUpdateTransaction(check.id, check.type, 'amount', value)}
                                         displayFormat={(val) => formatCurrency(parseFloat(val))}
@@ -491,7 +501,7 @@ const BankReconciliation = () => {
 
                       {/* Outstanding Deposits */}
                       <div>
-                        <h3 className="text-lg font-semibold mb-3">Outstanding Deposits</h3>
+                        <h3 className="text-lg font-semibold mb-3">{isCardAccount ? 'Outstanding Payments & Refunds' : 'Outstanding Deposits'}</h3>
                         <div className="border rounded-lg overflow-hidden">
                           <table className="w-full">
                             <thead className="bg-muted">
@@ -516,8 +526,9 @@ const BankReconciliation = () => {
                   <td className="p-2">
                     <InlineEditCell
                       value={deposit.date}
+                                  readOnly={deposit.type === 'journal_entry' || deposit.type === 'credit_card'}
                       type="date"
-                      onSave={(value) => handleUpdateTransaction(deposit.id, 'deposit', 'date', value)}
+                      onSave={(value) => handleUpdateTransaction(deposit.id, deposit.type, 'date', value)}
                       displayFormat={(date) => formatDateSafe(date, "MM/dd/yyyy")}
                     />
                   </td>
@@ -525,8 +536,9 @@ const BankReconciliation = () => {
                                     <td className="p-2 text-right">
                                       <InlineEditCell
                                         value={deposit.amount.toString()}
+                                  readOnly={deposit.type === 'journal_entry' || deposit.type === 'credit_card'}
                                         type="number"
-                                        onSave={(value) => handleUpdateTransaction(deposit.id, 'deposit', 'amount', value)}
+                                        onSave={(value) => handleUpdateTransaction(deposit.id, deposit.type, 'amount', value)}
                                         displayFormat={(val) => formatCurrency(parseFloat(val))}
                                       />
                                     </td>
