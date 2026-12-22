@@ -908,18 +908,26 @@ export function ReconciliationReviewDialog({
                       <span>Beginning Balance:</span>
                       <span className="font-medium">{formatCurrency(beginningBalance)}</span>
                     </div>
+                    {isCardAccount && (
+                      <div className="flex justify-between text-destructive">
+                        <span>+ Charges Cleared:</span>
+                        <span className="font-medium">+{formatCurrency(totalDebits)}</span>
+                      </div>
+                    )}
                     <div className="flex justify-between text-green-600">
-                      <span>+ {isCardAccount ? 'Payments & Refunds' : 'Deposits'} Cleared:</span>
-                      <span className="font-medium">+{formatCurrency(totalCredits)}</span>
+                      <span>{isCardAccount ? '- Payments & Refunds' : '+ Deposits'} Cleared:</span>
+                      <span className="font-medium">{isCardAccount ? '-' : '+'}{formatCurrency(totalCredits)}</span>
                     </div>
-                    <div className="flex justify-between text-destructive">
-                      <span>- {isCardAccount ? 'Charges' : 'Checks & Bill Payments'} Cleared:</span>
-                      <span className="font-medium">-{formatCurrency(totalDebits)}</span>
-                    </div>
+                    {!isCardAccount && (
+                      <div className="flex justify-between text-destructive">
+                        <span>- Checks & Bill Payments Cleared:</span>
+                        <span className="font-medium">-{formatCurrency(totalDebits)}</span>
+                      </div>
+                    )}
                     <Separator className="my-2" />
                     <div className="flex justify-between font-semibold text-base">
                       <span>= Ending Balance:</span>
-                      <span>{formatCurrency(beginningBalance + totalCredits - totalDebits)}</span>
+                      <span>{formatCurrency(isCardAccount ? beginningBalance + totalDebits - totalCredits : beginningBalance + totalCredits - totalDebits)}</span>
                     </div>
                     <div className="flex justify-between text-muted-foreground">
                       <span>Statement Ending Balance:</span>

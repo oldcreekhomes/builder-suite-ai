@@ -113,7 +113,7 @@ const BankReconciliation = () => {
   const totalClearedDeposits = clearedDeposits.reduce((sum, d) => sum + d.amount, 0);
   
   const calculatedEndingBalance = calculateReconciledBalance(Number(beginningBalance) || 0,
-    checkedTransactions, transactions?.checks || [], transactions?.deposits || []);
+    checkedTransactions, transactions?.checks || [], transactions?.deposits || [], isCardAccount);
   const difference = Math.round((calculatedEndingBalance - (Number(endingBalance) || 0)) * 100) / 100;
 
   // Load previously reconciled transactions
@@ -417,7 +417,7 @@ const BankReconciliation = () => {
 
                 <div className="lg:col-span-3">
                   <Label htmlFor="ending-balance">Ending Balance</Label>
-            {isCardAccount && <p className="text-xs text-muted-foreground">Enter the amount owed as a negative balance (for example, -44034.11).</p>}
+            {isCardAccount && <p className="text-xs text-muted-foreground">Enter the amount owed exactly as the statement shows it (for example, 44034.11).</p>}
                   <Input
                     id="ending-balance"
                     type="number"
@@ -556,14 +556,22 @@ const BankReconciliation = () => {
                             <span>Statement Beginning Balance:</span>
                             <span className="font-semibold">{formatCurrency(parseFloat(beginningBalance || "0"))}</span>
                           </div>
+                          {isCardAccount && (
+                            <div className="flex justify-between text-red-600">
+                              <span>Plus: Charges Cleared ({clearedChecks.length}):</span>
+                              <span className="font-semibold">+{formatCurrency(totalClearedChecks)}</span>
+                            </div>
+                          )}
                           <div className="flex justify-between text-green-600">
-                            <span>Plus: Deposits Cleared ({clearedDeposits.length}):</span>
-                            <span className="font-semibold">+{formatCurrency(totalClearedDeposits)}</span>
+                            <span>{isCardAccount ? 'Minus: Payments & Refunds' : 'Plus: Deposits'} Cleared ({clearedDeposits.length}):</span>
+                            <span className="font-semibold">{isCardAccount ? '-' : '+'}{formatCurrency(totalClearedDeposits)}</span>
                           </div>
-                          <div className="flex justify-between text-red-600">
-                            <span>Minus: Checks Cleared ({clearedChecks.length}):</span>
-                            <span className="font-semibold">-{formatCurrency(totalClearedChecks)}</span>
-                          </div>
+                          {!isCardAccount && (
+                            <div className="flex justify-between text-red-600">
+                              <span>Minus: Checks Cleared ({clearedChecks.length}):</span>
+                              <span className="font-semibold">-{formatCurrency(totalClearedChecks)}</span>
+                            </div>
+                          )}
                           <Separator />
                           <div className="flex justify-between text-lg font-bold">
                             <span>Calculated Ending Balance:</span>

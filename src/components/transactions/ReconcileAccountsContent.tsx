@@ -413,6 +413,7 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
     checkedTransactions,
     transactions?.checks || [],
     transactions?.deposits || [],
+    isCardAccount,
   );
 
   const difference = Math.round((calculatedEndingBalance - (Number(endingBalance) || 0)) * 100) / 100;
@@ -830,6 +831,7 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
       checkedTransactionsRef.current,
       transactions?.checks || [],
       transactions?.deposits || [],
+      isCardAccount,
     );
     const authoritativeDifference = Math.round(
       (authoritativeBalance - (Number(endingBalance) || 0)) * 100,
@@ -877,6 +879,7 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
         authoritativeCheckedIds,
         transactions?.checks || [],
         transactions?.deposits || [],
+        isCardAccount,
       );
       const authoritativeDifference = Math.round(
         (authoritativeBalance - (Number(endingBalance) || 0)) * 100,
@@ -1077,7 +1080,7 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
       notesRef.current = restoredNotes;
       
       // Restore Phase 2 mode if ending balance was set OR if user had checked transactions
-      const hasEndingBalance = inProgressReconciliation.statement_ending_balance > 0;
+      const hasEndingBalance = Number(inProgressReconciliation.statement_ending_balance) !== 0;
       const hasCheckedTransactions = (inProgressReconciliation.checked_transaction_ids?.length || 0) > 0;
       if (hasEndingBalance || hasCheckedTransactions) {
         setIsReconciliationMode(true);
@@ -1343,7 +1346,7 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
 
           <div className="lg:col-span-2">
             <Label htmlFor="ending-balance">Ending Balance</Label>
-            {isCardAccount && <p className="text-xs text-muted-foreground">Enter the amount owed as a negative balance (for example, -44034.11).</p>}
+            {isCardAccount && <p className="text-xs text-muted-foreground">Enter the amount owed exactly as the statement shows it (for example, 44034.11).</p>}
             <Input
               id="ending-balance"
               type="number"
@@ -1666,14 +1669,22 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
                       <span>Statement Beginning Balance:</span>
                       <span className="font-semibold">{formatCurrency(parseFloat(beginningBalance || "0"))}</span>
                     </div>
+                    {isCardAccount && (
+                      <div className="flex justify-between text-red-600">
+                        <span>Plus: Charges Cleared ({clearedChecks.length}):</span>
+                        <span className="font-semibold">+{formatCurrency(totalClearedChecks)}</span>
+                      </div>
+                    )}
                     <div className="flex justify-between text-green-600">
-                      <span>Plus: {isCardAccount ? 'Payments & Refunds' : 'Deposits'} Cleared ({clearedDeposits.length}):</span>
-                      <span className="font-semibold">+{formatCurrency(totalClearedDeposits)}</span>
+                      <span>{isCardAccount ? 'Minus: Payments & Refunds' : 'Plus: Deposits'} Cleared ({clearedDeposits.length}):</span>
+                      <span className="font-semibold">{isCardAccount ? '-' : '+'}{formatCurrency(totalClearedDeposits)}</span>
                     </div>
-                    <div className="flex justify-between text-red-600">
-                      <span>Minus: {isCardAccount ? 'Charges' : 'Checks & Bill Payments'} Cleared ({clearedChecks.length}):</span>
-                      <span className="font-semibold">-{formatCurrency(totalClearedChecks)}</span>
-                    </div>
+                    {!isCardAccount && (
+                      <div className="flex justify-between text-red-600">
+                        <span>Minus: Checks & Bill Payments Cleared ({clearedChecks.length}):</span>
+                        <span className="font-semibold">-{formatCurrency(totalClearedChecks)}</span>
+                      </div>
+                    )}
                     <Separator />
                     <div className="flex justify-between text-lg font-bold">
                       <span>Calculated Ending Balance:</span>

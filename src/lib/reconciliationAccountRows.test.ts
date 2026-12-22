@@ -47,11 +47,16 @@ describe('selected-account reconciliation rows', () => {
       { ...line('orphan', 10), reconciled: true, reconciliation_id: 'deleted' }], opts);
     expect(rows.checks.map(r => r.id)).toEqual(['source-orphan']);
   });
-  it('preserves the existing negative credit-card balance convention to the cent', () => {
+  it('reconciles a credit card as the positive amount owed: beginning + charges - payments and refunds', () => {
     const rows = buildAccountReconciliationRows([line('charge', 100), line('refund', 0, 29), line('payment', 0, 67, 'check')], options());
     const selected = new Set([...rows.checks, ...rows.deposits].map(r => r.id));
-    expect(calculateReconciledBalance(-10017.65, selected, rows.checks, rows.deposits)).toBe(-10021.65);
-    expect(calculateReconciledBalance(-10017.65, new Set(), rows.checks, rows.deposits)).toBe(-10017.65);
+    expect(calculateReconciledBalance(10017.65, selected, rows.checks, rows.deposits, true)).toBe(10021.65);
+    expect(calculateReconciledBalance(10017.65, new Set(), rows.checks, rows.deposits, true)).toBe(10017.65);
+  });
+  it('matches the US Bank statement: 6,651.74 + 44,517.51 purchases - 6,718.74 payments - 416.40 credits = 44,034.11', () => {
+    const charges = [{ id: 'purchases', amount: 44517.51 }];
+    const credits = [{ id: 'payments', amount: 6718.74 }, { id: 'other-credits', amount: 416.4 }];
+    expect(calculateReconciledBalance(6651.74, new Set(['purchases', 'payments', 'other-credits']), charges, credits, true)).toBe(44034.11);
   });
   it('keeps the bank-account formula unchanged', () => {
     expect(calculateReconciledBalance(100, new Set(['check', 'deposit']),

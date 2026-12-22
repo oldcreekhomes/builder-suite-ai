@@ -9,8 +9,8 @@ type AccountLine = {
   journal_entries: { id: string; entry_date: string; description: string; source_type: string; source_id: string };
 };
 
-// Signed ledger convention: credits increase the negative card balance;
-// debits (payments/refunds) move it back toward zero, just like a bank ledger.
+// Rows are split by ledger side: credits (card charges, bank checks) and
+// debits (card payments/refunds, bank deposits).
 export function buildAccountReconciliationRows(lines: AccountLine[], options: {
   projectId: string | null;
   cutoffDate: string | null;
@@ -58,9 +58,14 @@ export function buildAccountReconciliationRows(lines: AccountLine[], options: {
   return { checks, deposits };
 }
 
+// Bank accounts: beginning + deposits - checks.
+// Credit cards (amountOwed): balances are the positive amount owed, exactly as
+// the statement prints them, so beginning + charges - payments/refunds.
 export function calculateReconciledBalance(beginning: number, selected: Set<string>,
-  credits: { id: string; amount: number }[], debits: { id: string; amount: number }[]) {
+  credits: { id: string; amount: number }[], debits: { id: string; amount: number }[],
+  amountOwed = false) {
   const sum = (rows: { id: string; amount: number }[]) => rows.reduce((cents, r) =>
     cents + (selected.has(r.id) ? Math.round(Number(r.amount) * 100) : 0), 0);
-  return (Math.round(beginning * 100) + sum(debits) - sum(credits)) / 100;
+  const net = sum(debits) - sum(credits);
+  return (Math.round(beginning * 100) + (amountOwed ? -net : net)) / 100;
 }
