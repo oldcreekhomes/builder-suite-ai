@@ -492,10 +492,15 @@ export function ReconciliationReviewDialog({
         .map(l => l.journal_entries.source_id))] as string[];
       const savedCards = await batchedIn<any>(ids => supabase.from('credit_cards')
         .select('id, vendor, reconciled, reconciliation_id').in('id', ids), savedCardIds);
+      const savedPayingCheckIds = [...new Set(jeLines.filter(l => l.journal_entries.source_type === 'check')
+        .map(l => l.journal_entries.source_id))].filter(Boolean) as string[];
+      const savedPayingChecks = await batchedIn<any>(ids => supabase.from('checks')
+        .select('id, pay_to').in('id', ids), savedPayingCheckIds);
       const savedAccountRows = buildAccountReconciliationRows(jeLines, {
         projectId: reconciliation?.project_id || null, cutoffDate: null,
         validReconciliationIds: new Set(),
         existingCheckIds: new Set(checkIds), existingDepositIds: new Set(depositIds), cardHeaders: savedCards,
+        checkHeaders: savedPayingChecks,
       });
       for (const [rows, sign] of [[savedAccountRows.checks, 1], [savedAccountRows.deposits, -1]] as const) {
         for (const row of rows) {

@@ -18,7 +18,10 @@ export function buildAccountReconciliationRows(lines: AccountLine[], options: {
   existingCheckIds: Set<string>;
   existingDepositIds: Set<string>;
   cardHeaders: { id: string; vendor: string; reconciled: boolean; reconciliation_id: string | null }[];
+  // Checks written to pay this account (e.g. a card payment from checking): shows who it was paid to.
+  checkHeaders?: { id: string; pay_to: string | null }[];
 }) {
+  const checkPayees = new Map((options.checkHeaders || []).map(c => [c.id, c.pay_to]));
   const headers = new Map(options.cardHeaders.map(h => [h.id, h]));
   const grouped = new Map<string, AccountLine[]>();
   for (const line of lines) {
@@ -45,12 +48,14 @@ export function buildAccountReconciliationRows(lines: AccountLine[], options: {
     const header = headers.get(je.source_id);
     // Payee is the name only; the section headings already say charge, payment or refund.
     const label = isCard ? header?.vendor || je.description || 'Credit card'
-      : je.description || (je.source_type === 'check' ? 'Check' : 'Transfer');
+      : je.source_type === 'check' ? checkPayees.get(je.source_id) || je.description || 'Check'
+      : je.description || 'Transfer';
     const row = {
       id: isCard ? je.source_id : group[0].id,
       date: je.entry_date,
       type: isCard ? 'credit_card' as const : 'journal_entry' as const,
       journal_entry_line_ids: group.map(l => l.id),
+      sourceType: je.source_type, sourceId: je.source_id,
       payee: label, source: label, amount: Math.abs(cents) / 100,
       reconciled: false,
     };

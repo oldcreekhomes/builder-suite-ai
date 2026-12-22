@@ -1259,12 +1259,51 @@ export const useBankReconciliation = () => {
           .map(l => l.journal_entries.source_id))].filter(Boolean) as string[];
         const cardHeaders = await batchedIn<any>(ids => supabase.from('credit_cards')
           .select('id, vendor, reconciled, reconciliation_id').in('id', ids), cardIds);
-        const accountRows = buildAccountReconciliationRows(accountLines, {
+        // Checks written to pay this account (e.g. the card payment from checking).
+        const payingCheckIds = [...new Set(accountLines.filter(l => l.journal_entries.source_type === 'check')
+          .map(l => l.journal_entries.source_id))].filter(Boolean) as string[];
+        const payingChecks = await batchedIn<any>(ids => supabase.from('checks')
+          .select('id, pay_to, bank_account_id').in('id', ids), payingCheckIds);
+        const payingBankIds = [...new Set(payingChecks.map(c => c.bank_account_id).filter(Boolean))] as string[];
+        const payingBanks = await batchedIn<any>(ids => supabase.from('accounts')
+          .select('id, code, name').in('id', ids), payingBankIds);
+        const payingBankById = new Map(payingBanks.map(a => [a.id, a]));
+        const payingCheckById = new Map(payingChecks.map(c => [c.id, c]));
+
+        // Where each card charge/refund was coded, same as a bank check's Account column.
+        const cardLines = await batchedIn<any>(ids => supabase.from('credit_card_lines')
+          .select(`credit_card_id, amount, account_id, cost_code_id,
+            accounts:account_id (code, name), cost_codes:cost_code_id (code, name), project_lots:lot_id (lot_number)`)
+          .in('credit_card_id', ids), cardIds);
+        const cardAllocations = (cardId: string, kind: 'cost_codes' | 'accounts') => {
+          const byKey = new Map<string, AllocationBreakdown>();
+          for (const l of cardLines) {
+            const target = l[kind] as { code: string; name: string } | null;
+            if (l.credit_card_id !== cardId || !target) continue;
+            const entry = byKey.get(target.code) || { code: target.code, name: target.name, lots: [], total: 0 };
+            entry.lots.push({ name: l.project_lots?.lot_number || 'No Lot', amount: Number(l.amount) });
+            entry.total = Math.round((entry.total + Number(l.amount)) * 100) / 100;
+            byKey.set(target.code, entry);
+          }
+          return [...byKey.values()];
+        };
+
+        const builtRows = buildAccountReconciliationRows(accountLines, {
           projectId, cutoffDate, validReconciliationIds,
           existingCheckIds: new Set(checkTransactions.map(t => t.id)),
           existingDepositIds: new Set(depositTransactions.map(t => t.id)),
-          cardHeaders,
+          cardHeaders, checkHeaders: payingChecks,
         });
+        const withAccounts = (row: (typeof builtRows.checks)[number]) => {
+          if (row.sourceType === 'credit_card') {
+            return { ...row, allocations: cardAllocations(row.sourceId, 'cost_codes'),
+              accountAllocations: cardAllocations(row.sourceId, 'accounts') };
+          }
+          const bank = payingBankById.get(payingCheckById.get(row.sourceId)?.bank_account_id);
+          return bank ? { ...row, accountAllocations: [{ code: bank.code, name: bank.name,
+            lots: [{ name: 'No Lot', amount: row.amount }], total: row.amount }] } : row;
+        };
+        const accountRows = { checks: builtRows.checks.map(withAccounts), deposits: builtRows.deposits.map(withAccounts) };
 
         // Combine checks, bill payments, consolidated bill payments, and journal entry credits (all are money out)
         const allChecksAndPayments = [

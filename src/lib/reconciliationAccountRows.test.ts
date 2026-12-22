@@ -21,6 +21,13 @@ describe('selected-account reconciliation rows', () => {
     expect(rows.deposits[0].type).toBe('journal_entry');
     expect(rows.deposits[0].journal_entry_line_ids).toEqual(['autopay']);
   });
+  it('shows only the name: the card vendor, or who a payment check was written to', () => {
+    const opts = { ...options(), cardHeaders: [{ id: 'source-gas', vendor: 'Falcon Fuel', reconciled: false, reconciliation_id: null }],
+      checkHeaders: [{ id: 'source-autopay', pay_to: 'US Bank' }] };
+    const rows = buildAccountReconciliationRows([line('gas', 75), line('autopay', 0, 67, 'check')], opts);
+    expect(rows.checks[0].payee).toBe('Falcon Fuel');
+    expect(rows.deposits[0].source).toBe('US Bank');
+  });
   it('keeps split payments in one row with all selected-account ledger identifiers', () => {
     const a = line('payment', 0, 33.5, 'check');
     const b = { ...a, id: 'payment-split' };

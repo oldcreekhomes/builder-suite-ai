@@ -1644,7 +1644,10 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
                                 </TooltipProvider>
                               </td>
                               <td className="px-0 py-2 align-middle overflow-hidden">
-                                <AllocationCell allocations={deposit.accountAllocations} labelType="account" />
+                                <AllocationCell
+                                  allocations={deposit.accountAllocations?.length ? deposit.accountAllocations : deposit.allocations}
+                                  labelType={deposit.accountAllocations?.length ? "account" : "code"}
+                                />
                               </td>
                               <td className="pl-2 pr-2 py-2 text-left whitespace-nowrap">
                                 <InlineEditCell

@@ -45,6 +45,11 @@ async def main():
      for c in cards:
       if 'id=eq.'+c['id'] in url or 'reconciliation_id=eq.nov' in url:c.update(v)
     else: rows=cards
+   elif '/credit_card_lines?' in url: rows=[
+     {'credit_card_id':'Gas','amount':100,'account_id':'a1','cost_code_id':None,'accounts':{'code':'8270','name':'Auto Expense'},'cost_codes':None,'project_lots':None},
+     {'credit_card_id':'Return','amount':29,'account_id':None,'cost_code_id':'c1','accounts':None,'cost_codes':{'code':'6100','name':'Insurance'},'project_lots':None}]
+   elif '/checks?' in url and 'select=id,pay_to' in url: rows=[{'id':'AutoPay','pay_to':'US Bank','bank_account_id':'bank'}]
+   elif '/accounts?' in url and 'select=id,code,name' in url and 'id=in.' in url: rows=[{'id':'bank','code':'1015.1','name':'Checking'}]
    elif '/accounts?' in url: rows=accounts
    elif '/users?' in url: rows=[{'id':OWNER,'role':'owner','confirmed':True,'home_builder_id':None}]
    elif '/user_roles?' in url: rows=[{'role':'owner'}]
@@ -92,9 +97,10 @@ async def main():
    await expect(rec.get_by_role('heading',name='Outstanding Payments & Refunds',exact=True)).to_be_visible()
    await expect(rec.get_by_text('Falcon Fuel',exact=True).filter(visible=True)).to_be_visible()
    await expect(rec.get_by_text('Avemco',exact=True).filter(visible=True)).to_be_visible()
-   await expect(rec.get_by_text('AutoPay',exact=True).filter(visible=True)).to_be_visible()
-   for label in ['Falcon Fuel','Avemco','AutoPay']:
+   await expect(rec.get_by_text('US Bank',exact=True).filter(visible=True)).to_be_visible()
+   for label,account in [('Falcon Fuel','8270: Auto Expense'),('Avemco','6100: Insurance'),('US Bank','1015.1: Checking')]:
     row=rec.get_by_role('row').filter(has_text=label)
+    await expect(row).to_contain_text(account)
     await row.get_by_role('checkbox').click()
     await expect(row.get_by_role('checkbox')).to_be_checked()
    summary=rec.get_by_text('Calculated Ending Balance:',exact=True).locator('..')
@@ -118,7 +124,7 @@ async def main():
    review=page.get_by_role('dialog').filter(has_text='Reconciliation Review')
    await expect(review.get_by_text('Falcon Fuel',exact=True)).to_be_visible()
    await expect(review.get_by_text('Avemco',exact=True)).to_be_visible()
-   await expect(review.get_by_text('AutoPay',exact=True)).to_be_visible()
+   await expect(review.get_by_text('US Bank',exact=True)).to_be_visible()
    print('PASS: saved reconciliation review contains the same charges, payments and refunds')
    await page.keyboard.press('Escape')
    await expect(review).not_to_be_visible()
