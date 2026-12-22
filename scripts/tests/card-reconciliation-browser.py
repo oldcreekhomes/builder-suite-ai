@@ -11,7 +11,7 @@ def line(i,credit,debit,kind='credit_card'):
  return {'id':'line-'+i,'journal_entry_id':'je-'+i,'credit':credit,'debit':debit,'project_id':JOB,'reconciled':False,'reconciliation_id':None,'journal_entries':{'id':'je-'+i,'entry_date':'2026-11-19','description':i,'source_type':kind,'source_id':i}}
 lines=[line('Gas',100,0),line('Return',0,29),line('AutoPay',0,67,'check')]
 cards=[{'id':'Gas','vendor':'Falcon Fuel','reconciled':False,'reconciliation_id':None},{'id':'Return','vendor':'Avemco','reconciled':False,'reconciliation_id':None}]
-history=[{'id':'oct','bank_account_id':'cc','project_id':JOB,'statement_date':'2026-10-31','statement_ending_balance':-10017.65,'statement_beginning_balance':0,'status':'completed','difference':0}]
+history=[{'id':'oct','bank_account_id':'cc','project_id':JOB,'statement_date':'2026-10-31','statement_ending_balance':10017.65,'statement_beginning_balance':0,'status':'completed','difference':0}]
 draft=[];writes=[]
 async def main():
  async with async_playwright() as p:
@@ -50,7 +50,7 @@ async def main():
    elif '/user_roles?' in url: rows=[{'role':'owner'}]
    elif '/project_default_bank_accounts?' in url: rows=[{'account_id':'cc'}]
    elif '/projects?' in url: rows=[{'id':JOB,'address':'Office','owner_id':OWNER}]
-   elif '/rpc/get_reconciliation_defaults' in url: rows=[{'mode':'completed','beginning_balance':-10017.65,'statement_date':'2026-10-31'}]
+   elif '/rpc/get_reconciliation_defaults' in url: rows=[{'mode':'completed','beginning_balance':10017.65,'statement_date':'2026-10-31'}]
    if 'application/vnd.pgrst.object+json' in route.request.headers.get('accept',''): rows=rows[0] if rows else None
    await route.fulfill(status=201 if m=='POST' else 200,body=json.dumps(rows),content_type='application/json')
   await page.route('**/rest/v1/**',mock);await page.route('**/auth/v1/**',mock)
@@ -84,9 +84,9 @@ async def main():
   }''',{'react':react,'query':query,'dom':dom,'router':router,'job':JOB})
   rec=page.get_by_test_id('rec')
   try:
-   await expect(rec.get_by_label('Beginning Balance',exact=True)).to_have_value('-10017.65')
-   await expect(rec.get_by_text('Enter the amount owed as a negative balance (for example, -44034.11).',exact=True)).to_be_visible()
-   await rec.get_by_label('Ending Balance',exact=True).fill('-10021.65')
+   await expect(rec.get_by_label('Beginning Balance',exact=True)).to_have_value('10017.65')
+   await expect(rec.get_by_text('Enter the amount owed exactly as the statement shows it (for example, 44034.11).',exact=True)).to_be_visible()
+   await rec.get_by_label('Ending Balance',exact=True).fill('10021.65')
    await rec.get_by_role('button',name='Continue',exact=True).click()
    await expect(rec.get_by_role('heading',name='Outstanding Charges',exact=True)).to_be_visible()
    await expect(rec.get_by_role('heading',name='Outstanding Payments & Refunds',exact=True)).to_be_visible()
@@ -98,7 +98,9 @@ async def main():
     await row.get_by_role('checkbox').click()
     await expect(row.get_by_role('checkbox')).to_be_checked()
    summary=rec.get_by_text('Calculated Ending Balance:',exact=True).locator('..')
-   await expect(summary).to_contain_text('10,021.65')
+   await expect(summary).to_have_text('Calculated Ending Balance:$10,021.65')
+   await expect(rec.get_by_text('Plus: Charges Cleared (1):',exact=True)).to_be_visible()
+   await expect(rec.get_by_text('Minus: Payments & Refunds Cleared (2):',exact=True)).to_be_visible()
    await expect(rec.get_by_text('Difference:',exact=True).locator('..')).to_contain_text('$0.00')
    print('PASS: actual reconciliation screen lists card charges, refunds and payments with signed cent-exact totals')
    await page.screenshot(path=str(OUT/'reconciliation.png'))
