@@ -1,6 +1,6 @@
 // @ts-ignore - matches the project's existing Bun tests
 import { describe, expect, it } from 'bun:test';
-import { buildAccountReconciliationRows, calculateReconciledBalance } from './reconciliationAccountRows';
+import { buildAccountReconciliationRows, calculateReconciledBalance, resolveReconciliationDateTarget } from './reconciliationAccountRows';
 
 const options = () => ({ projectId: 'och', cutoffDate: '2026-10-31', validReconciliationIds: new Set(['oct']),
   existingCheckIds: new Set<string>(), existingDepositIds: new Set<string>(), cardHeaders: [] });
@@ -68,5 +68,24 @@ describe('selected-account reconciliation rows', () => {
   it('keeps the bank-account formula unchanged', () => {
     expect(calculateReconciledBalance(100, new Set(['check', 'deposit']),
       [{ id: 'check', amount: 10.1 }], [{ id: 'deposit', amount: 20.2 }])).toBe(110.1);
+  });
+
+  it('resolves date-edit targets for credit cards, card-payment checks, bank items, and manual JEs', () => {
+    expect(resolveReconciliationDateTarget({ id: 'cc1', type: 'credit_card', sourceType: 'credit_card', sourceId: 'cc1' })).toEqual({
+      sourceType: 'credit_card', sourceId: 'cc1', lineTable: 'credit_card_lines', parentColumn: 'credit_card_id',
+    });
+    expect(resolveReconciliationDateTarget({ id: 'jl1', type: 'journal_entry', sourceType: 'check', sourceId: 'chk1' })).toEqual({
+      sourceType: 'check', sourceId: 'chk1', lineTable: 'check_lines', parentColumn: 'check_id',
+    });
+    expect(resolveReconciliationDateTarget({ id: 'jl2', type: 'journal_entry', sourceType: 'manual', sourceId: 'je1' })).toEqual({
+      sourceType: 'manual', sourceId: 'je1', lineTable: 'journal_entry_lines', parentColumn: 'journal_entry_id',
+    });
+    expect(resolveReconciliationDateTarget({ id: 'chk2', type: 'check' })).toEqual({
+      sourceType: 'check', sourceId: 'chk2', lineTable: 'check_lines', parentColumn: 'check_id',
+    });
+    expect(resolveReconciliationDateTarget({ id: 'dep1', type: 'deposit' })).toEqual({
+      sourceType: 'deposit', sourceId: 'dep1', lineTable: 'deposit_lines', parentColumn: 'deposit_id',
+    });
+    expect(resolveReconciliationDateTarget({ id: 'bp1', type: 'consolidated_bill_payment' })).toBeNull();
   });
 });

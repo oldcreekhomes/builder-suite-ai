@@ -1,4 +1,4 @@
-import { calculateReconciledBalance } from "@/lib/reconciliationAccountRows";
+import { calculateReconciledBalance, resolveReconciliationDateTarget } from "@/lib/reconciliationAccountRows";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -261,6 +261,7 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
     updateCheckTransaction,
     updateDepositTransaction,
     updateBillPaymentTransaction,
+    updateRegisterDate,
     undoReconciliation,
     discardReconciliation,
   } = useBankReconciliation();
@@ -763,6 +764,28 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
       // Journal entries are read-only in reconciliation view - no update handler needed
     } catch (error) {
       console.error('Error updating transaction:', error);
+    }
+  };
+
+  const canEditTransactionDate = (tx: { id: string; type: string; sourceType?: string; sourceId?: string }) =>
+    Boolean(resolveReconciliationDateTarget(tx)) || tx.type === 'bill_payment' || tx.type === 'consolidated_bill_payment';
+
+  const handleUpdateDate = async (tx: { id: string; date: string; type: 'check' | 'deposit' | 'bill_payment' | 'consolidated_bill_payment' | 'journal_entry' | 'credit_card'; sourceType?: string; sourceId?: string }, newDate: string) => {
+    if (!newDate || newDate === tx.date) return;
+    try {
+      if (resolveReconciliationDateTarget(tx)) {
+        await updateRegisterDate.mutateAsync({ tx, newDate });
+      } else if (tx.type === 'bill_payment' || tx.type === 'consolidated_bill_payment') {
+        await updateBillPaymentTransaction.mutateAsync({
+          id: tx.id,
+          field: 'date',
+          value: newDate,
+          bankAccountId: selectedBankAccountId!,
+          type: tx.type,
+        });
+      }
+    } catch (error) {
+      console.error('Error updating transaction date:', error);
     }
   };
 
@@ -1500,9 +1523,9 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
                               <td className="px-0 py-2 whitespace-nowrap overflow-hidden">
                                 <InlineEditCell
                                   value={check.date}
-                                  readOnly={check.type === 'journal_entry' || check.type === 'credit_card'}
+                                  readOnly={!canEditTransactionDate(check)}
                                   type="date"
-                                  onSave={(value) => handleUpdateTransaction(check.id, check.type, 'date', value)}
+                                  onSave={(value) => handleUpdateDate(check, String(value))}
                                    displayFormat={(date) => formatDateSafe(date, "MM/dd/yyyy")}
                                 />
                               </td>
@@ -1631,9 +1654,9 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
                               <td className="px-0 py-2 whitespace-nowrap overflow-hidden">
                                 <InlineEditCell
                                   value={deposit.date}
-                                  readOnly={deposit.type === 'journal_entry' || deposit.type === 'credit_card'}
+                                  readOnly={!canEditTransactionDate(deposit)}
                                   type="date"
-                                  onSave={(value) => handleUpdateTransaction(deposit.id, deposit.type, 'date', value)}
+                                  onSave={(value) => handleUpdateDate(deposit, String(value))}
                                   displayFormat={(date) => formatDateSafe(date, "MM/dd/yyyy")}
                                 />
                               </td>

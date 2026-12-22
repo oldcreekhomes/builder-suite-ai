@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { buildAccountReconciliationRows } from "@/lib/reconciliationAccountRows";
+import { buildAccountReconciliationRows, resolveReconciliationDateTarget } from "@/lib/reconciliationAccountRows";
+import { registerQueryKeys } from "@/components/accounting/InlineRegisterCell";
 import { batchedIn, fetchAllRows } from "@/lib/supabasePaginate";
 import { pickPaymentJournalEntries, PAYMENT_JE_MATCH_WINDOW_DAYS } from "@/lib/reconciliationPaymentRows";
 import { useToast } from "@/hooks/use-toast";
@@ -46,6 +47,8 @@ interface ReconciliationTransaction {
   // For journal entries, we need the line id to mark as reconciled
   journal_entry_line_id?: string;
   journal_entry_line_ids?: string[];
+  sourceType?: string;
+  sourceId?: string;
   // Cost code allocations for checks/bill payments
   allocations?: AllocationBreakdown[];
   // For consolidated bill payments - per-invoice cost code + lot breakdown
@@ -939,6 +942,8 @@ export const useBankReconciliation = () => {
                   journal_entry_line_id: line.id,
                   date: je.entry_date,
                   type: 'journal_entry' as const,
+                  sourceType: 'manual' as const,
+                  sourceId: je.id,
                   payee: je.description || 'Journal Entry',
                   reference_number: 'JE',
                   amount: credit,
@@ -953,6 +958,8 @@ export const useBankReconciliation = () => {
                   journal_entry_line_id: line.id,
                   date: je.entry_date,
                   type: 'journal_entry' as const,
+                  sourceType: 'manual' as const,
+                  sourceId: je.id,
                   source: je.description || 'Journal Entry',
                   reference_number: 'JE',
                   amount: debit,
@@ -1713,6 +1720,54 @@ export const useBankReconciliation = () => {
   };
 
   // Update check transaction (date, ref #, amount)
+  const updateRegisterDate = useMutation({
+    mutationFn: async ({ tx, newDate }: { tx: { id: string; date: string; type: string; sourceType?: string; sourceId?: string }; newDate: string }) => {
+      if (!newDate || newDate === tx.date) return;
+      const target = resolveReconciliationDateTarget(tx);
+      if (!target) throw new Error('This transaction date cannot be edited inline.');
+      const { data: lines, error: lineError } = await supabase
+        .from(target.lineTable as any)
+        .select('id')
+        .eq(target.parentColumn, target.sourceId)
+        .order('line_number', { ascending: true })
+        .limit(1);
+      if (lineError) throw lineError;
+      const lineId = (lines as any)?.[0]?.id;
+      if (!lineId) throw new Error('No editable transaction line found.');
+      const { error } = await supabase.rpc('update_register_field', {
+        p_source_type: target.sourceType,
+        p_source_id: target.sourceId,
+        p_line_id: lineId,
+        p_field: 'date',
+        p_value: newDate,
+        p_expected: tx.date,
+      });
+      if (error) throw error;
+    },
+    onMutate: async ({ tx, newDate }) => {
+      if (!newDate || newDate === tx.date) return undefined;
+      return prepareOptimistic(tx.id, 'date', newDate);
+    },
+    onSuccess: (_data, { tx, newDate }) => {
+      if (!newDate || newDate === tx.date) return;
+      registerQueryKeys.forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
+      queryClient.invalidateQueries({ queryKey: ['reconciliation-transactions'] });
+      toast({
+        title: "Date updated",
+        description: "The transaction date has been updated.",
+      });
+    },
+    onError: (error: Error, _variables, context) => {
+      rollbackOptimistic(context);
+      queryClient.invalidateQueries({ queryKey: ['reconciliation-transactions'] });
+      toast({
+        title: "Cannot update date",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const updateCheckTransaction = useMutation({
     mutationFn: async ({ id, field, value }: { id: string; field: string; value: any }) => {
       const updates: any = {};
@@ -2145,6 +2200,7 @@ export const useBankReconciliation = () => {
     updateCheckTransaction,
     updateDepositTransaction,
     updateBillPaymentTransaction,
+    updateRegisterDate,
     undoReconciliation,
     discardReconciliation,
   };

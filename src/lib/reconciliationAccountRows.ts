@@ -75,3 +75,29 @@ export function calculateReconciledBalance(beginning: number, selected: Set<stri
   const net = sum(debits) - sum(credits);
   return (Math.round(beginning * 100) + (amountOwed ? -net : net)) / 100;
 }
+
+const DATE_EDIT_TABLES = {
+  credit_card: { lineTable: 'credit_card_lines', parentColumn: 'credit_card_id' },
+  check: { lineTable: 'check_lines', parentColumn: 'check_id' },
+  deposit: { lineTable: 'deposit_lines', parentColumn: 'deposit_id' },
+  manual: { lineTable: 'journal_entry_lines', parentColumn: 'journal_entry_id' },
+} as const;
+
+export type DateEditSourceType = keyof typeof DATE_EDIT_TABLES;
+
+// Resolves a reconciliation row to the source record accepted by update_register_field.
+export function resolveReconciliationDateTarget(tx: {
+  id: string;
+  type: string;
+  sourceType?: string;
+  sourceId?: string;
+}): { sourceType: DateEditSourceType; sourceId: string; lineTable: string; parentColumn: string } | null {
+  if (tx.type === 'check') return { sourceType: 'check', sourceId: tx.id, ...DATE_EDIT_TABLES.check };
+  if (tx.type === 'deposit') return { sourceType: 'deposit', sourceId: tx.id, ...DATE_EDIT_TABLES.deposit };
+  if (tx.type === 'credit_card') return { sourceType: 'credit_card', sourceId: tx.sourceId || tx.id, ...DATE_EDIT_TABLES.credit_card };
+  if (tx.type === 'journal_entry' && tx.sourceType && tx.sourceId && tx.sourceType in DATE_EDIT_TABLES) {
+    const sourceType = tx.sourceType as DateEditSourceType;
+    return { sourceType, sourceId: tx.sourceId, ...DATE_EDIT_TABLES[sourceType] };
+  }
+  return null;
+}
