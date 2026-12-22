@@ -1,4 +1,4 @@
-import asyncio,json,re
+import asyncio,json,os,re
 from pathlib import Path
 from urllib.parse import unquote
 from playwright.async_api import async_playwright,expect
@@ -11,8 +11,12 @@ def line(i,credit,debit,kind='credit_card'):
  return {'id':'line-'+i,'journal_entry_id':'je-'+i,'credit':credit,'debit':debit,'project_id':JOB,'reconciled':False,'reconciliation_id':None,'journal_entries':{'id':'je-'+i,'entry_date':'2026-11-19','description':i,'source_type':kind,'source_id':i}}
 lines=[line('Gas',100,0),line('Return',0,29),line('AutoPay',0,67,'check')]
 cards=[{'id':'Gas','vendor':'Falcon Fuel','reconciled':False,'reconciliation_id':None},{'id':'Return','vendor':'Avemco','reconciled':False,'reconciliation_id':None}]
-history=[{'id':'oct','bank_account_id':'cc','project_id':JOB,'statement_date':'2026-10-31','statement_ending_balance':10017.65,'statement_beginning_balance':0,'status':'completed','difference':0}]
 draft=[];writes=[]
+# EMPTY=1: a statement with no activity, where the balance simply carries over.
+EMPTY=os.environ.get('EMPTY')=='1'
+BEGIN=-31.68 if EMPTY else 10017.65
+if EMPTY: lines=[];cards=[]
+history=[{'id':'oct','bank_account_id':'cc','project_id':JOB,'statement_date':'2026-10-31','statement_ending_balance':BEGIN,'statement_beginning_balance':0,'status':'completed','difference':0}]
 async def main():
  async with async_playwright() as p:
   browser=await p.chromium.launch(headless=True)
@@ -56,7 +60,7 @@ async def main():
    elif '/user_roles?' in url: rows=[{'role':'owner'}]
    elif '/project_default_bank_accounts?' in url: rows=[{'account_id':'cc'}]
    elif '/projects?' in url: rows=[{'id':JOB,'address':'Office','owner_id':OWNER}]
-   elif '/rpc/get_reconciliation_defaults' in url: rows=[{'mode':'completed','beginning_balance':10017.65,'statement_date':'2026-10-31'}]
+   elif '/rpc/get_reconciliation_defaults' in url: rows=[{'mode':'completed','beginning_balance':BEGIN,'statement_date':'2026-10-31'}]
    if 'application/vnd.pgrst.object+json' in route.request.headers.get('accept',''): rows=rows[0] if rows else None
    await route.fulfill(status=201 if m=='POST' else 200,body=json.dumps(rows),content_type='application/json')
   await page.route('**/rest/v1/**',mock);await page.route('**/auth/v1/**',mock)
@@ -90,6 +94,19 @@ async def main():
   }''',{'react':react,'query':query,'dom':dom,'router':router,'job':JOB})
   rec=page.get_by_test_id('rec')
   try:
+   if EMPTY:
+    await expect(rec.get_by_label('Beginning Balance',exact=True)).to_have_value('-31.68')
+    await rec.get_by_label('Ending Balance',exact=True).fill('-31.68')
+    await rec.get_by_role('button',name='Continue',exact=True).click()
+    await expect(rec.get_by_text('No unreconciled transactions found for this account.',exact=True)).to_be_visible()
+    await expect(rec.get_by_text('Calculated Ending Balance:',exact=True).locator('..')).to_have_text('Calculated Ending Balance:-$31.68')
+    await expect(rec.get_by_text('Difference:',exact=True).locator('..')).to_contain_text('$0.00')
+    await page.screenshot(path=str(OUT/'empty.png'))
+    await rec.get_by_role('button',name='Finish Reconciliation',exact=True).click()
+    await expect(page.get_by_text('Reconciliation Completed',exact=True).filter(visible=True)).to_be_visible()
+    assert any(w[0]=='rec' and w[1].get('status')=='completed' and w[1]['difference']==0 and w[1]['checked_transaction_ids']==[] and w[1]['statement_ending_balance']==-31.68 for w in writes),writes
+    print('PASS: a statement with no activity finishes with the beginning balance carried over')
+    await browser.close();return
    await expect(rec.get_by_label('Beginning Balance',exact=True)).to_have_value('10017.65')
    await expect(rec.get_by_text('Enter the amount owed exactly as the statement shows it (for example, 44034.11).',exact=True)).to_have_count(0)
    await rec.get_by_label('Ending Balance',exact=True).fill('10021.65')
