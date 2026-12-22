@@ -220,14 +220,36 @@ export function PayBillDialog({
                 const openBalance = getOpenBalance(bill);
                 const isCredit = openBalance < 0;
                 return (
-                  <div key={bill.id} className="flex justify-between text-sm">
-                    <span>
-                      {bill.reference_number || 'No ref'}
-                      {isCredit && <span className="ml-1 text-green-600">(Credit)</span>}
-                    </span>
-                    <span className={isCredit ? 'text-green-600' : ''}>
-                      {formatCurrency(openBalance)}
-                    </span>
+                  <div key={bill.id} className="space-y-1 text-sm">
+                    <div className="flex justify-between gap-4">
+                      <span>
+                        Invoice #: {bill.reference_number || 'No ref'}
+                        {isCredit && <span className="ml-1 text-green-600">(Credit)</span>}
+                      </span>
+                      {!(bill.amount_paid > 0) && (
+                        <span className={isCredit ? 'text-green-600' : ''}>
+                          {formatCurrency(openBalance)}
+                        </span>
+                      )}
+                    </div>
+                    {bill.amount_paid > 0 && (
+                      <div className="space-y-1 pl-3">
+                        <div className="flex justify-between gap-4 text-muted-foreground">
+                          <span>{bill.total_amount < 0 ? 'Original Credit:' : 'Original Bill:'}</span>
+                          <span>{formatCurrency(bill.total_amount)}</span>
+                        </div>
+                        <div className="flex justify-between gap-4 text-muted-foreground">
+                          <span>{bill.total_amount < 0 ? 'Previously Applied:' : 'Previously Paid:'}</span>
+                          <span>{formatCurrency(bill.total_amount < 0 ? bill.amount_paid : -bill.amount_paid)}</span>
+                        </div>
+                        <div className="flex justify-between gap-4 font-medium">
+                          <span>{bill.total_amount < 0 ? 'Remaining Credit:' : 'Remaining Balance:'}</span>
+                          <span className={isCredit ? 'text-green-600' : ''}>
+                            {formatCurrency(openBalance)}
+                          </span>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -274,7 +296,7 @@ export function PayBillDialog({
                 </SelectTrigger>
                 <SelectContent>
                   {allPaymentMethods.length === 0 ? (
-                    <SelectItem value="" disabled>
+                    <SelectItem value="no-payment-accounts" disabled>
                       No payment accounts available
                     </SelectItem>
                   ) : (
