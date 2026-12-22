@@ -43,8 +43,9 @@ export function buildAccountReconciliationRows(lines: AccountLine[], options: {
     if (!cents) continue;
     const isCard = je.source_type === 'credit_card';
     const header = headers.get(je.source_id);
-    const label = isCard ? `${cents > 0 ? 'Card charge' : 'Card refund'} — ${header?.vendor || je.description || 'Credit card'}`
-      : je.source_type === 'check' && cents < 0 ? `Card payment — ${je.description || 'Check'}` : je.description || 'Transfer';
+    // Payee is the name only; the section headings already say charge, payment or refund.
+    const label = isCard ? header?.vendor || je.description || 'Credit card'
+      : je.description || (je.source_type === 'check' ? 'Check' : 'Transfer');
     const row = {
       id: isCard ? je.source_id : group[0].id,
       date: je.entry_date,
