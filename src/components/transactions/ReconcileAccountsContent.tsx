@@ -1393,17 +1393,24 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
                 <Loader2 className="h-5 w-5 animate-spin text-muted-foreground mr-2" />
                 <p className="text-muted-foreground">Restoring your reconciliation...</p>
               </div>
-            ) : !transactions || (transactions.checks.length === 0 && transactions.deposits.length === 0) ? (
-              <div className="text-center py-8 border rounded-lg bg-muted/20">
-                <p className="text-muted-foreground mb-2">
-                  No unreconciled transactions found for this account.
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {isCardAccount ? 'Charges' : 'Checks/Bill Payments'}: {transactions?.checks.length || 0}, {isCardAccount ? 'Payments/Refunds' : 'Deposits'}: {transactions?.deposits.length || 0}
-                </p>
+            ) : !transactions ? (
+              <div className="flex items-center justify-center py-8">
+                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground mr-2" />
+                <p className="text-muted-foreground">Loading transactions...</p>
               </div>
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                {transactions.checks.length === 0 && transactions.deposits.length === 0 ? (
+                  <div className="lg:col-span-2 text-center py-8 border rounded-lg bg-muted/20">
+                    <p className="text-muted-foreground mb-2">
+                      No unreconciled transactions found for this account.
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      The beginning balance carries over. Finish below when it matches the statement.
+                    </p>
+                  </div>
+                ) : (
+                  <>
                 <div>
                   <h3 className="text-lg font-semibold mb-3">{isCardAccount ? 'Outstanding Charges' : 'Outstanding Checks & Bill Payments'}</h3>
                   <div className="border rounded-lg overflow-hidden">
@@ -1664,6 +1671,9 @@ export function ReconcileAccountsContent({ projectId }: ReconcileAccountsContent
                     </table>
                   </div>
                 </div>
+
+                  </>
+                )}
 
                 <div className="bg-muted p-4 rounded-lg">
                   <div className="space-y-2">
