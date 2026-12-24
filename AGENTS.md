@@ -43,3 +43,4 @@
 
 - Bill mentions use the saved-note trigger and RLS-checked, atomic, idempotent email dispatch; staged notes keep attribution and prior history.
 - Reconcilable accounts for a job come only from `useProjectReconcilableAccounts` (`src/lib/reconcilableAccounts.ts` rule: saved `project_account_reconcile_settings` row, else bank/credit card subtype) over company-wide plus job-only accounts; one rule keeps both reconciliation screens and the Reconcile? checkboxes in agreement.
+- Drawing version comparison (upload duplicate detection and the viewer/upload overlay) goes through `src/lib/drawingCompare.ts` and `src/components/drawings/DrawingCompare.tsx`; one linework rule keeps "Unchanged" detection and the overlay in agreement.

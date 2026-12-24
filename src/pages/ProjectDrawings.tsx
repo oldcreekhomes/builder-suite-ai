@@ -27,6 +27,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
+import { CompareBar, compareLayers, isUnchangedDrawing, useDrawingDiff, type CompareMode, type DrawingSource } from "@/components/drawings/DrawingCompare";
 import { cleanSheetNumber, sheetKey, nextVersionFor, DRAWING_DISCIPLINES, orderDrawingDisciplines, resolveDrawingDiscipline } from "@/lib/drawingSheets";
 
 const db = supabase as any;
@@ -35,6 +36,7 @@ const publicUrl = (path: string) => supabase.storage.from(BUCKET).getPublicUrl(p
 
 type Sheet = { id: string; sheet_number: string; sheet_key: string; title: string | null; discipline: string | null; current_version: number };
 type Version = { id: string; sheet_id: string; version_number: number; file_path: string; image_path: string | null; set_name: string | null; uploaded_at: string; uploaded_by: string | null };
+type CompareSpec = { older: DrawingSource; newer: DrawingSource; olderLabel: string; newerLabel: string };
 type Pending = { pageIndex: number; pdfBytes: Uint8Array; imagePath: string; sheetNumber: string; title: string; discipline: string | null; reading: boolean };
 
 const MAX_PREVIEW_PX = 1600;
@@ -103,8 +105,20 @@ export default function ProjectDrawings() {
   const versions = data?.versions ?? [];
   const currentByKey = useMemo(() => new Map(sheets.map((s) => [s.sheet_key, s.current_version])), [sheets]);
   const disciplineByKey = useMemo(() => new Map(sheets.map((s) => [s.sheet_key, s.discipline])), [sheets]);
+  const sheetByKey = useMemo(() => new Map(sheets.map((s) => [s.sheet_key, s])), [sheets]);
   const versionsOf = (id: string) => versions.filter((v) => v.sheet_id === id);
   const currentOf = (s: Sheet) => versionsOf(s.id)[0];
+  const savedFor = (sheetNumber: string) => { const sh = sheetByKey.get(sheetKey(sheetNumber)); return sh ? currentOf(sh) : undefined; };
+
+  // Pages left out of the save, and whether each page is the same drawing as the saved version of its sheet.
+  const [skipped, setSkipped] = useState<Set<string>>(new Set());
+  const dupesRef = useRef<Record<string, { key: string; status: "checking" | "same" | "changed" }>>({});
+  const [dupes, setDupes] = useState(dupesRef.current);
+  const markDupe = (path: string, v: { key: string; status: "checking" | "same" | "changed" }) => { dupesRef.current = { ...dupesRef.current, [path]: v }; setDupes(dupesRef.current); };
+  const resetDupes = () => { dupesRef.current = {}; setDupes({}); setSkipped(new Set()); };
+  const dupeOf = (p: Pending) => { const d = dupes[p.imagePath]; return d && d.key === sheetKey(p.sheetNumber) ? d.status : undefined; };
+  const setSkip = (path: string, skip: boolean) => setSkipped((prev) => { const next = new Set(prev); if (skip) next.add(path); else next.delete(path); return next; });
+  const [compareSpec, setCompareSpec] = useState<(CompareSpec & { title: string }) | null>(null);
 
   const disciplineGroups = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -154,6 +168,28 @@ export default function ProjectDrawings() {
 
   const cancelRef = useRef(false);
 
+  useEffect(() => {
+    const t = setTimeout(() => {
+      pending.forEach((p) => {
+        if (p.reading) return;
+        const key = sheetKey(p.sheetNumber);
+        const known = dupesRef.current[p.imagePath];
+        if (known?.key === key) return;
+        if (known?.status === "same") setSkip(p.imagePath, false);
+        const saved = savedFor(p.sheetNumber);
+        if (!saved?.image_path) return;
+        markDupe(p.imagePath, { key, status: "checking" });
+        isUnchangedDrawing(publicUrl(saved.image_path), publicUrl(p.imagePath)).catch(() => false).then((same) => {
+          if (dupesRef.current[p.imagePath]?.key !== key) return;
+          markDupe(p.imagePath, { key, status: same ? "same" : "changed" });
+          if (same) setSkip(p.imagePath, true);
+        });
+      });
+    }, 400);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pending, sheetByKey, versions]);
+
   const handleFiles = async (input: File[]) => {
     const files = input
       .filter((f) => /\.(pdf|png|jpe?g)$/i.test(f.name))
@@ -166,6 +202,7 @@ export default function ProjectDrawings() {
     const failed: string[] = [];
     setSetName(`${files.length === 1 ? files[0].name.replace(/\.\w+$/, "") : "Drawing set"} ${format(new Date(), "MM/dd/yyyy")}`);
     setPending([]);
+    resetDupes();
     setReviewOpen(true);
 
     // Count pages first
@@ -252,11 +289,13 @@ export default function ProjectDrawings() {
   const folderRef = useRef<HTMLInputElement>(null);
 
   const save = async () => {
-    const missing = pending.filter((p) => !sheetKey(p.sheetNumber));
+    const included = pending.filter((p) => !skipped.has(p.imagePath));
+    const left = pending.filter((p) => skipped.has(p.imagePath)).map((p) => p.imagePath);
+    const missing = included.filter((p) => !sheetKey(p.sheetNumber));
     if (missing.length) { toast({ title: "Every page needs a sheet number", description: `Page ${missing.map((m) => m.pageIndex + 1).join(", ")}`, variant: "destructive" }); return; }
     setSaving(true);
     try {
-      for (const p of pending) {
+      for (const p of included) {
         const filePath = p.imagePath.replace(/\.(png|jpg)$/, ".pdf");
         const up = await supabase.storage.from(BUCKET).upload(filePath, new Blob([p.pdfBytes as BlobPart], { type: "application/pdf" }), { contentType: "application/pdf" });
         if (up.error) throw up.error;
@@ -267,8 +306,9 @@ export default function ProjectDrawings() {
         });
         if (error) throw error;
       }
-      toast({ title: `Saved ${pending.length} sheet${pending.length === 1 ? "" : "s"}` });
-      setPending([]); setReviewOpen(false);
+      if (left.length) await supabase.storage.from(BUCKET).remove(left);
+      toast({ title: `Saved ${included.length} sheet${included.length === 1 ? "" : "s"}`, description: left.length ? `${left.length} unchanged or unchecked sheet${left.length === 1 ? " was" : "s were"} not saved.` : undefined });
+      setPending([]); setReviewOpen(false); resetDupes();
       qc.invalidateQueries({ queryKey: ["drawings", projectId] });
     } catch (e: any) {
       toast({ title: "Save failed", description: e.message, variant: "destructive" });
@@ -278,7 +318,7 @@ export default function ProjectDrawings() {
   const cancelReview = async () => {
     cancelRef.current = true;
     const paths = pending.map((p) => p.imagePath);
-    setPending([]); setReviewOpen(false);
+    setPending([]); setReviewOpen(false); resetDupes(); setCompareSpec(null);
     if (paths.length) await supabase.storage.from(BUCKET).remove(paths);
   };
 
@@ -297,11 +337,14 @@ export default function ProjectDrawings() {
 
   const batchTags = pending.map((p, i) => {
     if (!sheetKey(p.sheetNumber)) return null;
-    return nextVersionFor(p.sheetNumber, currentByKey, pending.slice(0, i).map((x) => x.sheetNumber));
+    return nextVersionFor(p.sheetNumber, currentByKey, pending.slice(0, i).filter((x) => !skipped.has(x.imagePath)).map((x) => x.sheetNumber));
   });
 
-  const updatingSheets = pending.filter((_, i) => (batchTags[i] ?? 0) > 1);
-  const newSheets = pending.filter((_, i) => batchTags[i] === 1);
+  const saveCount = pending.filter((p) => !skipped.has(p.imagePath)).length;
+  const unchangedCount = pending.filter((p) => dupeOf(p) === "same").length;
+  const checkingDupes = pending.some((p) => dupeOf(p) === "checking");
+  const updatingSheets = pending.filter((p, i) => !skipped.has(p.imagePath) && (batchTags[i] ?? 0) > 1);
+  const newSheets = pending.filter((p, i) => !skipped.has(p.imagePath) && batchTags[i] === 1);
   const requestSave = () => { if (updatingSheets.length) setConfirmSaveOpen(true); else save(); };
 
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -378,6 +421,14 @@ export default function ProjectDrawings() {
   };
 
   const shown = viewVersion ?? (openSheet ? currentOf(openSheet) : undefined);
+  const [compareOn, setCompareOn] = useState(false);
+  useEffect(() => { if (!openSheet) setCompareOn(false); }, [openSheet]);
+  const earlier = openSheet && shown ? versionsOf(openSheet.id).find((v) => v.version_number < shown.version_number) : undefined;
+  const viewerCompare: CompareSpec | undefined = compareOn && shown?.image_path && earlier?.image_path ? {
+    older: { image: publicUrl(earlier.image_path), pdf: earlier.file_path ? publicUrl(earlier.file_path) : undefined },
+    newer: { image: publicUrl(shown.image_path), pdf: shown.file_path ? publicUrl(shown.file_path) : undefined },
+    olderLabel: `V${earlier.version_number}`, newerLabel: `V${shown.version_number}`,
+  } : undefined;
   const viewerSheets = disciplineGroups.find((g) => g.discipline === activeDiscipline)?.sheets ?? [];
   const viewerIndex = openSheet ? viewerSheets.findIndex((s) => s.id === openSheet.id) : -1;
   const goToSheet = (step: number) => {
@@ -496,21 +547,27 @@ export default function ProjectDrawings() {
       </div>
 
       <Dialog open={reviewOpen} onOpenChange={(o) => { if (!o && !saving) cancelReview(); }}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
           {mlBusy ? <div className="rounded-md border bg-muted/30"><MlProcessingMessage text={mlText} detail={mlDetail} className="py-6" /></div> : (<>
           <DialogHeader><DialogTitle>Review sheets before saving</DialogTitle></DialogHeader>
           <div className="flex items-center gap-2">
             <span className="text-sm whitespace-nowrap">Set name</span>
             <Input value={setName} onChange={(e) => setSetName(e.target.value)} />
           </div>
+          {unchangedCount > 0 && (
+            <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm" data-testid="unchanged-notice">
+              <span className="font-medium">{unchangedCount} sheet{unchangedCount === 1 ? " is" : "s are"} the same drawing as the current version</span> and {unchangedCount === 1 ? "is" : "are"} unchecked, so no duplicate version is saved. Check a sheet to save it anyway.
+            </p>
+          )}
           <Table className="table-fixed">
             <TableHeader><TableRow>
-              <TableHead className="w-24">Page</TableHead><TableHead className="w-32">Sheet #</TableHead>
-              <TableHead className="w-40">Discipline</TableHead><TableHead>Title</TableHead><TableHead className="w-36">Will save as</TableHead>
+              <TableHead className="w-12">Save</TableHead><TableHead className="w-24">Page</TableHead><TableHead className="w-32">Sheet #</TableHead>
+              <TableHead className="w-40">Discipline</TableHead><TableHead>Title</TableHead><TableHead className="w-48">Will save as</TableHead>
             </TableRow></TableHeader>
             <TableBody>
-              {pending.map((p, i) => (
-                <TableRow key={p.pageIndex}>
+              {pending.map((p, i) => { const saved = savedFor(p.sheetNumber); const dupe = dupeOf(p); const skip = skipped.has(p.imagePath); return (
+                <TableRow key={p.pageIndex} className={skip ? "opacity-60" : ""}>
+                  <TableCell><Checkbox aria-label={`Save page ${p.pageIndex + 1}`} checked={!skip} onCheckedChange={(v) => setSkip(p.imagePath, v !== true)} /></TableCell>
                   <TableCell><img src={publicUrl(p.imagePath)} alt="" className="h-12 w-16 object-contain bg-muted rounded" /></TableCell>
                   <TableCell><Input value={p.sheetNumber} placeholder={p.reading ? "✦ Reading..." : "e.g. A-101"}
                     onChange={(e) => setPending((x) => x.map((y) => y.pageIndex === p.pageIndex ? { ...y, sheetNumber: e.target.value } : y))} /></TableCell>
@@ -527,17 +584,33 @@ export default function ProjectDrawings() {
                   </TableCell>
                   <TableCell><Input value={p.title} placeholder={p.reading ? "✦ Reading..." : "Sheet title"}
                     onChange={(e) => setPending((x) => x.map((y) => y.pageIndex === p.pageIndex ? { ...y, title: e.target.value } : y))} /></TableCell>
-                  <TableCell>{batchTags[i] == null ? <span className="text-xs text-destructive">Needs sheet #</span>
-                    : batchTags[i] === 1 ? <Badge>New</Badge> : <Badge variant="secondary">Version {batchTags[i]}</Badge>}</TableCell>
+                  <TableCell>
+                    <div className="flex flex-col items-start gap-1">
+                      {skip ? <span className="text-xs text-muted-foreground">Not saving</span>
+                        : batchTags[i] == null ? <span className="text-xs text-destructive">Needs sheet #</span>
+                        : batchTags[i] === 1 ? <Badge>New</Badge> : <Badge variant="secondary">Version {batchTags[i]}</Badge>}
+                      {dupe === "checking" && <span className="text-xs text-muted-foreground">Checking for changes...</span>}
+                      {dupe === "same" && saved && <Badge variant="outline">Unchanged from V{saved.version_number}</Badge>}
+                      {saved?.image_path && (
+                        <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs"
+                          onClick={() => setCompareSpec({
+                            title: `Sheet ${cleanSheetNumber(p.sheetNumber)}${p.title ? ` · ${p.title}` : ""}`,
+                            older: { image: publicUrl(saved.image_path!), pdf: saved.file_path ? publicUrl(saved.file_path) : undefined },
+                            newer: { image: publicUrl(p.imagePath), pdf: p.pdfBytes },
+                            olderLabel: `V${saved.version_number}`, newerLabel: "this upload",
+                          })}>Compare with V{saved.version_number}</Button>
+                      )}
+                    </div>
+                  </TableCell>
                 </TableRow>
-              ))}
+              ); })}
             </TableBody>
           </Table>
           </>)}
           <DialogFooter>
             <Button variant="outline" onClick={cancelReview} disabled={saving}>Cancel</Button>
-            <Button onClick={requestSave} disabled={saving || preparing || pending.length === 0 || pending.some((p) => p.reading)}>
-              {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Save {pending.length} sheets
+            <Button onClick={requestSave} disabled={saving || preparing || saveCount === 0 || checkingDupes || pending.some((p) => p.reading)}>
+              {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Save {saveCount} sheet{saveCount === 1 ? "" : "s"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -553,6 +626,10 @@ export default function ProjectDrawings() {
               <div className="flex items-center gap-2 shrink-0">
                 <Button variant="outline" size="icon" aria-label="Previous sheet" disabled={viewerIndex <= 0} onClick={() => goToSheet(-1)}><ChevronLeft className="h-4 w-4" /></Button>
                 <Button variant="outline" size="icon" aria-label="Next sheet" disabled={viewerIndex < 0 || viewerIndex >= viewerSheets.length - 1} onClick={() => goToSheet(1)}><ChevronRight className="h-4 w-4" /></Button>
+                {versionsOf(openSheet.id).length > 1 && (
+                  <Button variant={compareOn && earlier ? "default" : "outline"} disabled={!earlier} title={earlier ? undefined : "This is the first version"}
+                    onClick={() => setCompareOn((v) => !v)}>Compare{earlier ? ` with V${earlier.version_number}` : ""}</Button>
+                )}
                 <Popover>
                   <PopoverTrigger asChild>
                     <Button variant="outline">V{shown?.version_number ?? openSheet.current_version}{shown?.version_number === openSheet.current_version ? " (current)" : ""}<ChevronDown className="h-4 w-4 ml-1" /></Button>
@@ -577,10 +654,18 @@ export default function ProjectDrawings() {
                 <Button variant="ghost" size="icon" aria-label="Close" onClick={() => { setOpenSheet(null); setViewVersion(null); }}><X className="h-5 w-5" /></Button>
               </div>
             </DialogHeader>
-            <div className="bg-muted rounded flex-1 min-h-0">
-              {shown?.image_path && <ZoomableImage key={openSheet.id} src={publicUrl(shown.image_path)} pdfUrl={shown.file_path ? publicUrl(shown.file_path) : undefined} />}
+            <div className="flex-1 min-h-0">
+              {shown?.image_path && <ZoomPane key={openSheet.id} src={publicUrl(shown.image_path)} pdfUrl={shown.file_path ? publicUrl(shown.file_path) : undefined} compare={viewerCompare} />}
             </div>
           </>)}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!compareSpec} onOpenChange={(o) => { if (!o) setCompareSpec(null); }}>
+        <DialogContent className="max-w-none w-[95vw] h-[92vh] flex flex-col gap-3 p-4">
+          <DialogHeader><DialogTitle>Compare {compareSpec?.title}</DialogTitle></DialogHeader>
+          <div className="flex-1 min-h-0">
+            {compareSpec && <ZoomPane key={compareSpec.newer.image} src={compareSpec.newer.image} compare={compareSpec} />}
+          </div>
         </DialogContent>
       </Dialog>
       <Dialog open={confirmSaveOpen} onOpenChange={setConfirmSaveOpen}>
@@ -628,7 +713,22 @@ export default function ProjectDrawings() {
   );
 }
 
-function ZoomableImage({ src, pdfUrl }: { src: string; pdfUrl?: string }) {
+/** The zoomable sheet, optionally overlaid on an earlier version; zoom and pan survive turning compare on or off. */
+function ZoomPane({ src, pdfUrl, compare }: { src: string; pdfUrl?: string; compare?: CompareSpec }) {
+  const [mode, setMode] = useState<CompareMode>("highlight");
+  const [fade, setFade] = useState(50);
+  const diff = useDrawingDiff(compare?.older ?? null, compare?.newer ?? null);
+  return (
+    <div className="flex h-full flex-col gap-2">
+      {compare && <CompareBar diff={diff} mode={mode} onMode={setMode} fade={fade} onFade={setFade} olderLabel={compare.olderLabel} newerLabel={compare.newerLabel} />}
+      <div className="bg-muted rounded flex-1 min-h-0">
+        <ZoomableImage src={src} pdfUrl={pdfUrl} override={compare ? compareLayers(diff, mode, fade) : undefined} />
+      </div>
+    </div>
+  );
+}
+
+function ZoomableImage({ src, pdfUrl, override }: { src: string; pdfUrl?: string; override?: { src: string; top?: { src: string; opacity: number } } }) {
   const ref = useRef<HTMLDivElement>(null);
   const [view, setView] = useState({ z: 1, x: 0, y: 0 });
   const viewRef = useRef(view); viewRef.current = view;
@@ -690,8 +790,10 @@ function ZoomableImage({ src, pdfUrl }: { src: string; pdfUrl?: string }) {
       onPointerMove={(e) => { const d = drag.current; if (!d) return; setView(clampView(viewRef.current.z, d.ox + e.clientX - d.x, d.oy + e.clientY - d.y)); }}
       onPointerUp={() => { drag.current = null; setDragging(false); }}
       onPointerCancel={() => { drag.current = null; setDragging(false); }}>
-      <img src={sharp || src} alt="" draggable={false} className="w-full h-full object-contain"
+      <img src={override?.src || sharp || src} alt="" draggable={false} className="w-full h-full object-contain" data-testid="drawing-image"
         style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})`, transformOrigin: "0 0" }} />
+      {override?.top && <img src={override.top.src} alt="" draggable={false} className="absolute inset-0 w-full h-full object-contain pointer-events-none" data-testid="drawing-image-top"
+        style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})`, transformOrigin: "0 0", opacity: override.top.opacity }} />}
       <div className="absolute bottom-2 right-2 flex items-center gap-2 rounded bg-background/90 border px-2 py-1 text-xs">
         <span>{Math.round(view.z * 100)}%</span>
         <button className="font-medium" onClick={() => setView({ z: 1, x: 0, y: 0 })}>Fit</button>
