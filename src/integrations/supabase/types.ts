@@ -3265,7 +3265,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           current_version: number
-          discipline: string | null
+          discipline: string
           id: string
           project_id: string
           sheet_key: string
@@ -3279,7 +3279,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           current_version?: number
-          discipline?: string | null
+          discipline?: string
           id?: string
           project_id: string
           sheet_key: string
@@ -3292,7 +3292,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           current_version?: number
-          discipline?: string | null
+          discipline?: string
           id?: string
           project_id?: string
           sheet_key?: string
