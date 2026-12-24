@@ -44,9 +44,12 @@ export function orderDrawingDisciplines(disciplines: Iterable<string>): string[]
     || a.localeCompare(b));
 }
 
-/** Next version a new upload of this sheet number would get, given current versions by sheet key. */
-export function nextVersionFor(sheetNumber: string, currentByKey: Map<string, number>, alreadyInBatch: string[] = []): number {
-  const k = sheetKey(sheetNumber);
-  const base = currentByKey.get(k) ?? 0;
-  return base + 1 + alreadyInBatch.filter((s) => sheetKey(s) === k).length;
+/** A sheet is one discipline + sheet number: Civil "1" and Mechanical "1" are different drawings. Must match add_drawing_version in SQL. */
+export function sheetIdentity(discipline: string, sheetNumber: string | null | undefined): string {
+  return `${discipline}|${sheetKey(sheetNumber)}`;
+}
+
+/** Next version an upload to this sheet identity would get, given current versions and identities earlier in the batch. */
+export function nextVersionFor(identity: string, currentByIdentity: Map<string, number>, alreadyInBatch: string[] = []): number {
+  return (currentByIdentity.get(identity) ?? 0) + 1 + alreadyInBatch.filter((s) => s === identity).length;
 }

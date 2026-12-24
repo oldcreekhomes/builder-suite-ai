@@ -54,6 +54,16 @@ export function isSameDrawing(diff: { changed: number }): boolean {
   return diff.changed <= NOISE_PIXELS;
 }
 
+/** More than half the linework differing means these are two different drawings, not a revision. */
+export function isDifferentDrawing(diff: { changed: number; ink: number }): boolean {
+  return diff.ink > 0 && diff.changed / diff.ink > 0.5;
+}
+
+export type DrawingMatch = "same" | "changed" | "different";
+export function classifyDrawing(diff: { changed: number; ink: number }): DrawingMatch {
+  return isSameDrawing(diff) ? "same" : isDifferentDrawing(diff) ? "different" : "changed";
+}
+
 /** Pages whose shapes differ by more than 1% are different drawings and are not overlaid for detection. */
 export function sameShape(w1: number, h1: number, w2: number, h2: number): boolean {
   if (!w1 || !h1 || !w2 || !h2) return false;

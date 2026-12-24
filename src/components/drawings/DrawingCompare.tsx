@@ -4,7 +4,7 @@ import { ensurePdfWorker } from "@/lib/pdfConfig";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Loader2 } from "lucide-react";
-import { diffInk, isSameDrawing, sameShape, REMOVED_RGB, ADDED_RGB } from "@/lib/drawingCompare";
+import { diffInk, isSameDrawing, classifyDrawing, sameShape, REMOVED_RGB, ADDED_RGB, type DrawingMatch } from "@/lib/drawingCompare";
 
 /** One version of a sheet: its preview image, plus its PDF when a sharper comparison is wanted. */
 export type DrawingSource = { image: string; pdf?: string | Uint8Array };
@@ -63,11 +63,12 @@ function compare(older: HTMLCanvasElement, newer: HTMLCanvasElement) {
 const toUrl = (c: HTMLCanvasElement, type = "image/png") =>
   new Promise<string>((res, rej) => c.toBlob((b) => (b ? res(URL.createObjectURL(b)) : rej(new Error("Could not build comparison"))), type, 0.9));
 
-/** Used at upload: true when the new page is the same drawing as the saved one. */
-export async function isUnchangedDrawing(olderImage: string, newerImage: string): Promise<boolean> {
+/** Used at upload: is the new page the same drawing as the saved one, a revision of it, or another drawing altogether? */
+export async function matchDrawing(olderImage: string, newerImage: string): Promise<{ match: DrawingMatch; ratio: number }> {
   const [a, b] = await Promise.all([imageCanvas(olderImage, DETECT_PX), imageCanvas(newerImage, DETECT_PX)]);
-  if (!sameShape(a.width, a.height, b.width, b.height)) return false;
-  return isSameDrawing(compare(a, b));
+  if (!sameShape(a.width, a.height, b.width, b.height)) return { match: "different", ratio: 1 };
+  const d = compare(a, b);
+  return { match: classifyDrawing(d), ratio: d.ink ? d.changed / d.ink : 0 };
 }
 
 /** Builds the change overlay for two versions: quickly from previews, then sharply from the PDFs. */

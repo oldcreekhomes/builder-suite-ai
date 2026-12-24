@@ -1,6 +1,6 @@
 // @ts-ignore
 import { expect, test } from "bun:test";
-import { diffInk, isSameDrawing, sameShape, REMOVED_RGB, ADDED_RGB } from "./drawingCompare";
+import { diffInk, isSameDrawing, classifyDrawing, sameShape, REMOVED_RGB, ADDED_RGB } from "./drawingCompare";
 
 const W = 40, H = 30;
 /** White page with black horizontal lines at the given rows (optionally only part of the width). */
@@ -41,6 +41,13 @@ test("a small revision is never treated as a duplicate", () => {
   const d = diffInk(page([{ y: 5 }]), page([{ y: 5 }, { y: 20, from: 3, to: 17 }]), W, H);
   expect(d.changed).toBe(14);
   expect(isSameDrawing(d)).toBe(false);
+});
+
+test("a revision is a change, an unrelated drawing is a different drawing", () => {
+  const sheet = page([{ y: 3 }, { y: 8 }, { y: 13 }, { y: 18 }, { y: 23 }]);
+  expect(classifyDrawing(diffInk(sheet, sheet, W, H))).toBe("same");
+  expect(classifyDrawing(diffInk(sheet, page([{ y: 3 }, { y: 8 }, { y: 13 }, { y: 18 }, { y: 23 }, { y: 27 }]), W, H))).toBe("changed");
+  expect(classifyDrawing(diffInk(sheet, page([{ y: 5 }, { y: 11 }, { y: 16 }, { y: 21 }, { y: 26 }]), W, H))).toBe("different");
 });
 
 test("pages with a different shape are different drawings", () => {

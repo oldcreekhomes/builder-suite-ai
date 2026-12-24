@@ -1,6 +1,6 @@
 // @ts-ignore
 import { expect, test } from "bun:test";
-import { cleanSheetNumber, sheetKey, nextVersionFor, disciplineFor, orderDrawingDisciplines, resolveDrawingDiscipline } from "./drawingSheets";
+import { cleanSheetNumber, sheetKey, sheetIdentity, nextVersionFor, disciplineFor, orderDrawingDisciplines, resolveDrawingDiscipline } from "./drawingSheets";
 
 test("same sheet number with different formatting is the same sheet", () => {
   expect(sheetKey("A-101")).toBe(sheetKey("a 101"));
@@ -8,15 +8,22 @@ test("same sheet number with different formatting is the same sheet", () => {
 });
 
 test("new sheet starts at version 1", () => {
-  expect(nextVersionFor("A-101", new Map())).toBe(1);
+  expect(nextVersionFor(sheetIdentity("Architectural", "A-101"), new Map())).toBe(1);
 });
 
 test("re-uploading an existing sheet becomes the next version", () => {
-  expect(nextVersionFor("A101", new Map([["A101", 2]]))).toBe(3);
+  expect(nextVersionFor(sheetIdentity("Architectural", "A101"), new Map([["Architectural|A101", 2]]))).toBe(3);
 });
 
 test("the same sheet twice in one upload gets consecutive versions", () => {
-  expect(nextVersionFor("A-101", new Map([["A101", 1]]), ["A-101"])).toBe(3);
+  const id = sheetIdentity("Architectural", "A-101");
+  expect(nextVersionFor(id, new Map([[id, 1]]), [id])).toBe(3);
+});
+
+test("the same sheet number in another discipline is a different sheet, not the next version", () => {
+  const saved = new Map([[sheetIdentity("Civil", "1"), 5]]);
+  expect(nextVersionFor(sheetIdentity("Mechanical", "1"), saved)).toBe(1);
+  expect(nextVersionFor(sheetIdentity("Civil", "1"), saved)).toBe(6);
 });
 
 test("discipline comes from the sheet letter", () => {

@@ -14,7 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MlProcessingMessage } from "@/components/ui/ml-processing-message";
 import { DeleteConfirmationDialog } from "@/components/ui/delete-confirmation-dialog";
-import { Upload, X, Loader2, Trash2, ExternalLink, FileText, FolderOpen, ChevronLeft, ChevronRight, ChevronDown } from "lucide-react";
+import { Upload, X, Check, Ban, Loader2, Trash2, ExternalLink, FileText, FolderOpen, ChevronLeft, ChevronRight, ChevronDown } from "lucide-react";
 import { FileShareModal } from "@/components/files/components/FileShareModal";
 import { FolderShareModal } from "@/components/files/components/FolderShareModal";
 import { useDropzone } from "react-dropzone";
@@ -27,8 +27,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
-import { CompareBar, compareLayers, isUnchangedDrawing, useDrawingDiff, type CompareMode, type DrawingSource } from "@/components/drawings/DrawingCompare";
-import { cleanSheetNumber, sheetKey, nextVersionFor, DRAWING_DISCIPLINES, orderDrawingDisciplines, resolveDrawingDiscipline } from "@/lib/drawingSheets";
+import { CompareBar, compareLayers, matchDrawing, useDrawingDiff, type CompareMode, type DrawingSource } from "@/components/drawings/DrawingCompare";
+import type { DrawingMatch } from "@/lib/drawingCompare";
+import { cleanSheetNumber, sheetKey, sheetIdentity, nextVersionFor, DRAWING_DISCIPLINES, orderDrawingDisciplines, resolveDrawingDiscipline } from "@/lib/drawingSheets";
 
 const db = supabase as any;
 const BUCKET = "project-files";
@@ -103,20 +104,30 @@ export default function ProjectDrawings() {
   });
   const sheets = data?.sheets ?? [];
   const versions = data?.versions ?? [];
-  const currentByKey = useMemo(() => new Map(sheets.map((s) => [s.sheet_key, s.current_version])), [sheets]);
-  const disciplineByKey = useMemo(() => new Map(sheets.map((s) => [s.sheet_key, s.discipline])), [sheets]);
-  const sheetByKey = useMemo(() => new Map(sheets.map((s) => [s.sheet_key, s])), [sheets]);
+  // A sheet is one discipline + sheet number, so the same number can exist once per discipline.
+  const disciplineOf = (s: Sheet) => resolveDrawingDiscipline(s.sheet_number, s.discipline);
+  const sheetsByKey = useMemo(() => {
+    const m = new Map<string, Sheet[]>();
+    sheets.forEach((s) => m.set(s.sheet_key, [...(m.get(s.sheet_key) ?? []), s]));
+    return m;
+  }, [sheets]);
+  const currentByIdentity = useMemo(() => new Map(sheets.map((s) => [sheetIdentity(disciplineOf(s), s.sheet_number), s.current_version])), [sheets]);
+  const candidatesFor = (sheetNumber: string) => sheetsByKey.get(sheetKey(sheetNumber)) ?? [];
+  /** The upload's discipline: the user's choice, else the only saved sheet with this number, else the sheet prefix. */
+  const pendingDiscipline = (p: Pending) => { const c = candidatesFor(p.sheetNumber); return resolveDrawingDiscipline(p.sheetNumber, p.discipline, c.length === 1 ? disciplineOf(c[0]) : null); };
+  const identityOf = (p: Pending) => sheetIdentity(pendingDiscipline(p), p.sheetNumber);
+  const savedSheetFor = (p: Pending) => candidatesFor(p.sheetNumber).find((s) => disciplineOf(s) === pendingDiscipline(p));
   const versionsOf = (id: string) => versions.filter((v) => v.sheet_id === id);
   const currentOf = (s: Sheet) => versionsOf(s.id)[0];
-  const savedFor = (sheetNumber: string) => { const sh = sheetByKey.get(sheetKey(sheetNumber)); return sh ? currentOf(sh) : undefined; };
+  const savedFor = (p: Pending) => { const sh = savedSheetFor(p); return sh ? currentOf(sh) : undefined; };
 
   // Pages left out of the save, and whether each page is the same drawing as the saved version of its sheet.
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
-  const dupesRef = useRef<Record<string, { key: string; status: "checking" | "same" | "changed" }>>({});
+  const dupesRef = useRef<Record<string, { key: string; status: "checking" | DrawingMatch }>>({});
   const [dupes, setDupes] = useState(dupesRef.current);
-  const markDupe = (path: string, v: { key: string; status: "checking" | "same" | "changed" }) => { dupesRef.current = { ...dupesRef.current, [path]: v }; setDupes(dupesRef.current); };
+  const markDupe = (path: string, v: { key: string; status: "checking" | DrawingMatch }) => { dupesRef.current = { ...dupesRef.current, [path]: v }; setDupes(dupesRef.current); };
   const resetDupes = () => { dupesRef.current = {}; setDupes({}); setSkipped(new Set()); };
-  const dupeOf = (p: Pending) => { const d = dupes[p.imagePath]; return d && d.key === sheetKey(p.sheetNumber) ? d.status : undefined; };
+  const dupeOf = (p: Pending) => { const d = dupes[p.imagePath]; return d && d.key === identityOf(p) ? d.status : undefined; };
   const setSkip = (path: string, skip: boolean) => setSkipped((prev) => { const next = new Set(prev); if (skip) next.add(path); else next.delete(path); return next; });
   const [compareSpec, setCompareSpec] = useState<(CompareSpec & { title: string }) | null>(null);
 
@@ -172,23 +183,34 @@ export default function ProjectDrawings() {
     const t = setTimeout(() => {
       pending.forEach((p) => {
         if (p.reading) return;
-        const key = sheetKey(p.sheetNumber);
+        const key = identityOf(p);
         const known = dupesRef.current[p.imagePath];
         if (known?.key === key) return;
-        if (known?.status === "same") setSkip(p.imagePath, false);
-        const saved = savedFor(p.sheetNumber);
-        if (!saved?.image_path) return;
+        if (known?.status === "same" || known?.status === "different") setSkip(p.imagePath, false);
+        const target = savedSheetFor(p);
+        // Without a discipline chosen by the user, look at every saved sheet with this number and file it with the one it matches.
+        const pool = (p.discipline ? (target ? [target] : []) : candidatesFor(p.sheetNumber)).filter((s) => currentOf(s)?.image_path);
+        if (!pool.length) { if (known) markDupe(p.imagePath, { key, status: "changed" }); return; }
         markDupe(p.imagePath, { key, status: "checking" });
-        isUnchangedDrawing(publicUrl(saved.image_path), publicUrl(p.imagePath)).catch(() => false).then((same) => {
+        Promise.all(pool.map((s) => matchDrawing(publicUrl(currentOf(s)!.image_path!), publicUrl(p.imagePath))
+          .catch(() => ({ match: "changed" as DrawingMatch, ratio: 0.5 })).then((r) => ({ s, ...r })))).then((results) => {
           if (dupesRef.current[p.imagePath]?.key !== key) return;
-          markDupe(p.imagePath, { key, status: same ? "same" : "changed" });
-          if (same) setSkip(p.imagePath, true);
+          const best = [...results].sort((a, b) => a.ratio - b.ratio)[0];
+          const mine = results.find((r) => r.s.id === target?.id);
+          const hit = best.match !== "different" && best.s.id !== target?.id ? best : mine;
+          if (!hit) { markDupe(p.imagePath, { key, status: "changed" }); return; }
+          if (hit !== mine) {
+            const discipline = disciplineOf(hit.s);
+            markDupe(p.imagePath, { key: sheetIdentity(discipline, p.sheetNumber), status: hit.match });
+            setPending((x) => x.map((y) => y.imagePath === p.imagePath ? { ...y, discipline } : y));
+          } else markDupe(p.imagePath, { key, status: hit.match });
+          if (hit.match !== "changed") setSkip(p.imagePath, true);
         });
       });
     }, 400);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pending, sheetByKey, versions]);
+  }, [pending, sheetsByKey, versions]);
 
   const handleFiles = async (input: File[]) => {
     const files = input
@@ -301,7 +323,7 @@ export default function ProjectDrawings() {
         if (up.error) throw up.error;
         const { error } = await db.rpc("add_drawing_version", {
           _project_id: projectId, _sheet_number: cleanSheetNumber(p.sheetNumber), _title: p.title,
-          _discipline: resolveDrawingDiscipline(p.sheetNumber, p.discipline, disciplineByKey.get(sheetKey(p.sheetNumber))), _file_path: filePath, _image_path: p.imagePath,
+          _discipline: pendingDiscipline(p), _file_path: filePath, _image_path: p.imagePath,
           _set_name: setName, _page_index: p.pageIndex,
         });
         if (error) throw error;
@@ -337,11 +359,12 @@ export default function ProjectDrawings() {
 
   const batchTags = pending.map((p, i) => {
     if (!sheetKey(p.sheetNumber)) return null;
-    return nextVersionFor(p.sheetNumber, currentByKey, pending.slice(0, i).filter((x) => !skipped.has(x.imagePath)).map((x) => x.sheetNumber));
+    return nextVersionFor(identityOf(p), currentByIdentity, pending.slice(0, i).filter((x) => !skipped.has(x.imagePath) && sheetKey(x.sheetNumber)).map(identityOf));
   });
 
   const saveCount = pending.filter((p) => !skipped.has(p.imagePath)).length;
   const unchangedCount = pending.filter((p) => dupeOf(p) === "same").length;
+  const differentCount = pending.filter((p) => dupeOf(p) === "different").length;
   const checkingDupes = pending.some((p) => dupeOf(p) === "checking");
   const updatingSheets = pending.filter((p, i) => !skipped.has(p.imagePath) && (batchTags[i] ?? 0) > 1);
   const newSheets = pending.filter((p, i) => !skipped.has(p.imagePath) && batchTags[i] === 1);
@@ -554,26 +577,28 @@ export default function ProjectDrawings() {
             <span className="text-sm whitespace-nowrap">Set name</span>
             <Input value={setName} onChange={(e) => setSetName(e.target.value)} />
           </div>
-          {unchangedCount > 0 && (
-            <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm" data-testid="unchanged-notice">
-              <span className="font-medium">{unchangedCount} sheet{unchangedCount === 1 ? " is" : "s are"} the same drawing as the current version</span> and {unchangedCount === 1 ? "is" : "are"} unchecked, so no duplicate version is saved. Check a sheet to save it anyway.
-            </p>
-          )}
+          <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="save-summary">
+            <span className="refund-surface inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-medium"><Check className="h-4 w-4" />Saving {saveCount}</span>
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-destructive/40 bg-destructive/10 px-2.5 py-1 font-medium text-destructive"><Ban className="h-4 w-4" />Not saving {pending.length - saveCount}</span>
+            {unchangedCount > 0 && <span className="text-muted-foreground" data-testid="unchanged-notice">{unchangedCount} unchanged from the current version.</span>}
+            {differentCount > 0 && <span className="text-destructive" data-testid="different-notice">{differentCount} {differentCount === 1 ? "doesn't" : "don't"} look like the saved sheet with that number — check the discipline.</span>}
+            <span className="text-muted-foreground">Tick a sheet to save it anyway.</span>
+          </div>
           <Table className="table-fixed">
             <TableHeader><TableRow>
               <TableHead className="w-12">Save</TableHead><TableHead className="w-24">Page</TableHead><TableHead className="w-32">Sheet #</TableHead>
-              <TableHead className="w-40">Discipline</TableHead><TableHead>Title</TableHead><TableHead className="w-48">Will save as</TableHead>
+              <TableHead className="w-40">Discipline</TableHead><TableHead>Title</TableHead><TableHead className="w-56">Will save as</TableHead>
             </TableRow></TableHeader>
             <TableBody>
-              {pending.map((p, i) => { const saved = savedFor(p.sheetNumber); const dupe = dupeOf(p); const skip = skipped.has(p.imagePath); return (
-                <TableRow key={p.pageIndex} className={skip ? "opacity-60" : ""}>
+              {pending.map((p, i) => { const saved = savedFor(p); const dupe = dupeOf(p); const skip = skipped.has(p.imagePath); return (
+                <TableRow key={p.pageIndex} className={skip ? "bg-destructive/5" : ""}>
                   <TableCell><Checkbox aria-label={`Save page ${p.pageIndex + 1}`} checked={!skip} onCheckedChange={(v) => setSkip(p.imagePath, v !== true)} /></TableCell>
                   <TableCell><img src={publicUrl(p.imagePath)} alt="" className="h-12 w-16 object-contain bg-muted rounded" /></TableCell>
                   <TableCell><Input value={p.sheetNumber} placeholder={p.reading ? "✦ Reading..." : "e.g. A-101"}
                     onChange={(e) => setPending((x) => x.map((y) => y.pageIndex === p.pageIndex ? { ...y, sheetNumber: e.target.value } : y))} /></TableCell>
                   <TableCell>
                     <Select
-                      value={resolveDrawingDiscipline(p.sheetNumber, p.discipline, disciplineByKey.get(sheetKey(p.sheetNumber)))}
+                      value={pendingDiscipline(p)}
                       onValueChange={(discipline) => setPending((x) => x.map((y) => y.pageIndex === p.pageIndex ? { ...y, discipline } : y))}
                     >
                       <SelectTrigger aria-label={`Discipline for page ${p.pageIndex + 1}`}><SelectValue /></SelectTrigger>
@@ -586,11 +611,12 @@ export default function ProjectDrawings() {
                     onChange={(e) => setPending((x) => x.map((y) => y.pageIndex === p.pageIndex ? { ...y, title: e.target.value } : y))} /></TableCell>
                   <TableCell>
                     <div className="flex flex-col items-start gap-1">
-                      {skip ? <span className="text-xs text-muted-foreground">Not saving</span>
-                        : batchTags[i] == null ? <span className="text-xs text-destructive">Needs sheet #</span>
-                        : batchTags[i] === 1 ? <Badge>New</Badge> : <Badge variant="secondary">Version {batchTags[i]}</Badge>}
+                      {skip ? <span className="inline-flex items-center gap-1 rounded-md border border-destructive/40 bg-destructive/10 px-2 py-0.5 text-xs font-semibold text-destructive"><Ban className="h-3.5 w-3.5" />Not saving</span>
+                        : batchTags[i] == null ? <span className="text-xs font-medium text-destructive">Needs sheet #</span>
+                        : <span className="refund-surface inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-semibold"><Check className="h-3.5 w-3.5" />{batchTags[i] === 1 ? "Saving as new sheet" : `Saving as Version ${batchTags[i]}`}</span>}
                       {dupe === "checking" && <span className="text-xs text-muted-foreground">Checking for changes...</span>}
-                      {dupe === "same" && saved && <Badge variant="outline">Unchanged from V{saved.version_number}</Badge>}
+                      {dupe === "same" && saved && <span className="text-xs">Unchanged from V{saved.version_number}</span>}
+                      {dupe === "different" && saved && <span className="text-xs text-destructive">Doesn't look like {pendingDiscipline(p)} sheet {cleanSheetNumber(p.sheetNumber)}</span>}
                       {saved?.image_path && (
                         <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs"
                           onClick={() => setCompareSpec({
