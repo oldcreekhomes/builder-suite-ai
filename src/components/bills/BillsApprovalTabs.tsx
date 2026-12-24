@@ -1,4 +1,5 @@
 import { BillsSearchInput } from "./BillsSearchInput";
+import { BILL_UPLOAD_ACCEPT } from "@/lib/billUploadTypes";
 import { BillAlertBadge, type BillAlertType } from "@/components/accounting/BillAlertBadge";
 import { useState, useCallback, useEffect, ReactNode, useRef } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -37,7 +38,7 @@ function UploadDropzone({ onDrop }: { onDrop: (files: File[]) => void }) {
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
     multiple: true,
-    accept: { 'application/pdf': ['.pdf'] },
+    accept: BILL_UPLOAD_ACCEPT,
   });
 
   return (
@@ -51,13 +52,13 @@ function UploadDropzone({ onDrop }: { onDrop: (files: File[]) => void }) {
         <input {...getInputProps()} />
         <Upload className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
         <h3 className="text-lg font-semibold mb-2">
-          {isDragActive ? 'Drop PDFs here' : 'Upload bills by dragging and dropping here'}
+          {isDragActive ? 'Drop bills here' : 'Upload bills by dragging and dropping here'}
         </h3>
         <p className="text-muted-foreground mb-4">
-          Drag and drop PDF files here, or use the Upload PDFs button above
+          Drag and drop PDF, JPG, or JPEG files here, or use the Upload Bills button above
         </p>
         <p className="text-sm text-muted-foreground">
-          Supports: PDF
+          Supports: PDF, JPG, JPEG
         </p>
       </div>
     </Card>

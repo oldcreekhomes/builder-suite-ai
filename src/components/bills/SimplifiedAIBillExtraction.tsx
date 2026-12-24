@@ -8,6 +8,7 @@ import { toast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Loader2, Upload } from "lucide-react";
 import { getDocument } from 'pdfjs-dist';
+import { BILL_UPLOAD_INPUT_ACCEPT, billUploadContentType } from '@/lib/billUploadTypes';
 
 // PDF.js worker is configured globally in src/lib/pdfConfig.ts
 
@@ -193,6 +194,7 @@ const SimplifiedAIBillExtraction = forwardRef<SimplifiedAIBillExtractionHandle, 
       const uploadedIds: string[] = [];
 
       for (const file of Array.from(files)) {
+        const contentType = billUploadContentType(file);
         // Sanitize filename for Supabase Storage (remove special chars like [ ])
         const sanitizedName = file.name
           .replace(/\s+/g, '_')
@@ -217,7 +219,7 @@ const SimplifiedAIBillExtraction = forwardRef<SimplifiedAIBillExtractionHandle, 
           .from('bill-attachments')
           .upload(filePath, file, {
             upsert: true,
-            contentType: file.type || 'application/pdf'
+            contentType
           });
 
         if (uploadError) {
@@ -240,7 +242,7 @@ const SimplifiedAIBillExtraction = forwardRef<SimplifiedAIBillExtractionHandle, 
             file_path: filePath,
             file_name: file.name,
             file_size: file.size,
-            content_type: file.type || 'application/pdf',
+            content_type: contentType,
             status: 'pending',
             project_id: projectId ?? null,
             paid_with_account_id: paidWithAccountId || null,
@@ -819,7 +821,7 @@ const SimplifiedAIBillExtraction = forwardRef<SimplifiedAIBillExtractionHandle, 
         type="file"
         id="pdf-upload"
         className="hidden"
-        accept="application/pdf,.pdf"
+        accept={BILL_UPLOAD_INPUT_ACCEPT}
         multiple
         onChange={handleFileUpload}
         disabled={uploading}
@@ -833,7 +835,7 @@ const SimplifiedAIBillExtraction = forwardRef<SimplifiedAIBillExtractionHandle, 
             ) : (
               <Upload className="h-4 w-4 mr-2" />
             )}
-            Upload PDFs
+            Upload Bills
           </span>
         </Button>
       </label>
