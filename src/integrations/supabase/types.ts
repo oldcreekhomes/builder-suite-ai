@@ -4755,6 +4755,7 @@ export type Database = {
           id: string
           lot_id: string | null
           manual_allocation_mode: string | null
+          po_allocation_mode: string | null
           project_id: string
           quantity: number | null
           selected_bid_id: string | null
@@ -4775,6 +4776,7 @@ export type Database = {
           id?: string
           lot_id?: string | null
           manual_allocation_mode?: string | null
+          po_allocation_mode?: string | null
           project_id: string
           quantity?: number | null
           selected_bid_id?: string | null
@@ -4794,6 +4796,7 @@ export type Database = {
           id?: string
           lot_id?: string | null
           manual_allocation_mode?: string | null
+          po_allocation_mode?: string | null
           project_id?: string
           quantity?: number | null
           selected_bid_id?: string | null
@@ -7464,6 +7467,10 @@ export type Database = {
           p_project_id: string
           p_show: boolean
         }
+        Returns: undefined
+      }
+      sync_po_budget: {
+        Args: { _cost_code_id?: string; _project_id: string }
         Returns: undefined
       }
       touch_last_active: {
