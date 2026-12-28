@@ -19,17 +19,18 @@ export function useBudgetSubcategories(
   const [selections, setSelections] = useState<Record<string, boolean>>({});
 
   // Fetch subcategories (child cost codes)
-  const { data: subcategories = [], isLoading } = useQuery({
+  const { data: subcategories = [], isLoading, isSuccess: subcategoriesLoaded, isPlaceholderData: subcategoriesStale } = useQuery({
     queryKey: ['budget-subcategories', projectId, costCodeId],
     queryFn: async () => {
       // First get the parent cost code to find its code AND owner_id
       // (we use owner_id to scope subcategory lookup strictly to the same tenant)
-      const { data: parentCode } = await supabase
+      const { data: parentCode, error: parentError } = await supabase
         .from('cost_codes')
         .select('code, owner_id')
         .eq('id', costCodeId)
         .single();
 
+      if (parentError) throw parentError;
       if (!parentCode) return [];
 
       // Get child cost codes where parent_group matches parent code AND
@@ -45,11 +46,13 @@ export function useBudgetSubcategories(
       if (!childCodes || childCodes.length === 0) return [];
 
       // Get budget items for these child cost codes (if they exist)
-      const { data: budgetItems } = await supabase
+      const { data: budgetItems, error: budgetItemsError } = await supabase
         .from('project_budgets')
         .select('*')
         .eq('project_id', projectId)
         .in('cost_code_id', childCodes.map(c => c.id));
+
+      if (budgetItemsError) throw budgetItemsError;
 
       // Map child codes to include budget data if available
       const mappedSubcategories = childCodes.map(costCode => {
@@ -80,7 +83,7 @@ export function useBudgetSubcategories(
   });
 
   // Fetch saved selections
-  const { data: savedSelections = [] } = useQuery({
+  const { data: savedSelections = [], isSuccess: selectionsLoaded, isPlaceholderData: selectionsStale } = useQuery({
     queryKey: ['budget-subcategory-selections', budgetItemId],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -201,5 +204,7 @@ export function useBudgetSubcategories(
     updateQuantity,
     calculatedTotal,
     isLoading,
+    // Only a fully loaded estimate may be saved; a loading or failed one also totals $0.
+    isReady: subcategoriesLoaded && !subcategoriesStale && selectionsLoaded && !selectionsStale,
   };
 }

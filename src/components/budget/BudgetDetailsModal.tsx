@@ -94,7 +94,8 @@ export function BudgetDetailsModal({
     selections,
     toggleSubcategory, 
     updateQuantity,
-    calculatedTotal
+    calculatedTotal,
+    isReady: isEstimateReady
   } = useBudgetSubcategories(budgetItem.id, costCode.id, projectId);
   
   const hasSubcategories = subcategories.length > 0;
@@ -793,11 +794,13 @@ export function BudgetDetailsModal({
           included: selections[sub.cost_codes.id] !== false,
         }));
 
-        const { error: selectionsError } = await supabase
-          .from('budget_subcategory_selections')
-          .upsert(selectionsToUpsert, { onConflict: 'project_budget_id,cost_code_id' });
+        if (selectionsToUpsert.length > 0) {
+          const { error: selectionsError } = await supabase
+            .from('budget_subcategory_selections')
+            .upsert(selectionsToUpsert, { onConflict: 'project_budget_id,cost_code_id' });
 
-        if (selectionsError) throw selectionsError;
+          if (selectionsError) throw selectionsError;
+        }
 
         const includedCostCodeIds = subcategories
           .filter(sub => selections[sub.cost_codes.id] !== false)
@@ -820,17 +823,27 @@ export function BudgetDetailsModal({
               return { project_id: projectId, cost_code_id: sub.cost_codes.id, quantity: qty, unit_price: price };
             });
 
-          const { error: budgetError } = await supabase
-            .from('project_budgets')
-            .upsert(childBudgetItems, { onConflict: 'project_id,cost_code_id' });
+          const existingCodeIds = new Set((existingRows || []).map((row) => row.cost_code_id));
+          for (const child of childBudgetItems.filter((c) => existingCodeIds.has(c.cost_code_id))) {
+            const { error: updateError } = await supabase
+              .from('project_budgets')
+              .update({ quantity: child.quantity, unit_price: child.unit_price })
+              .eq('project_id', projectId)
+              .eq('cost_code_id', child.cost_code_id);
+            if (updateError) throw updateError;
+          }
 
-          if (budgetError) throw budgetError;
+          const newChildItems = childBudgetItems.filter((c) => !existingCodeIds.has(c.cost_code_id));
+          if (newChildItems.length > 0) {
+            const { error: insertError } = await supabase.from('project_budgets').insert(newChildItems);
+            if (insertError) throw insertError;
+          }
         }
 
-        updateSource({ budgetItemId: budgetItem.id, source: 'estimate' });
+        updateSource({ budgetItemId: budgetItem.id, source: 'estimate', estimateTotal: calculatedTotal });
 
         queryClient.invalidateQueries({ queryKey: ['all-budget-subcategories', projectId] });
-        queryClient.invalidateQueries({ queryKey: ['budget-subcategories', budgetItem.id] });
+        queryClient.invalidateQueries({ queryKey: ['budget-subcategories', projectId, costCode.id] });
         queryClient.invalidateQueries({ queryKey: ['project-budgets', projectId] });
         queryClient.invalidateQueries({ queryKey: ['job-costs'] });
 
@@ -1433,7 +1446,7 @@ export function BudgetDetailsModal({
           </Button>
           <Button 
             onClick={handleApply} 
-            disabled={isLocked || isUpdating || isBidLoading}
+            disabled={isLocked || isUpdating || isBidLoading || (activeTab === 'estimate' && !isEstimateReady)}
           >
             {isUpdating || isBidLoading ? 'Applying...' : 'Apply'}
           </Button>

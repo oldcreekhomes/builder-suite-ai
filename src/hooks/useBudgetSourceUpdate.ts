@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { estimateBudgetAmounts } from '@/lib/estimateBudget';
 
 type BudgetSource = 'estimate' | 'vendor-bid' | 'manual' | 'historical' | 'settings' | 'actual' | 'purchase-orders';
 
@@ -12,6 +13,7 @@ interface UpdateBudgetSourceParams {
   manualQuantity?: number | null;
   manualUnitPrice?: number | null;
   poAllocationMode?: 'full' | 'per-lot';
+  estimateTotal?: number;
 }
 
 export function useBudgetSourceUpdate(projectId: string) {
@@ -62,6 +64,9 @@ export function useBudgetSourceUpdate(projectId: string) {
         updateData.selected_bid_id = null;
         updateData.historical_project_id = null;
         updateData.historical_lot_id = null;
+        if (params.source === 'estimate' && params.estimateTotal !== undefined) {
+          Object.assign(updateData, estimateBudgetAmounts(params.estimateTotal));
+        }
       }
 
       const { error } = await supabase
