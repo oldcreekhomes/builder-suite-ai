@@ -19,6 +19,7 @@ import { getFileIcon, getFileIconColor } from "@/components/bidding/utils/fileIc
 import { useUniversalFilePreviewContext } from "@/components/files/UniversalFilePreviewProvider";
 import { useBudgetSubcategories } from "@/hooks/useBudgetSubcategories";
 import { useBudgetBidSelection } from "@/hooks/useBudgetBidSelection";
+import { bidPerLotAmount, resolveBidAllocationMode } from "@/lib/bidAllocation";
 import { useBudgetSourceUpdate } from "@/hooks/useBudgetSourceUpdate";
 import { useHistoricalProjects, parseHistoricalKey } from "@/hooks/useHistoricalProjects";
 import { useHistoricalActualCosts } from "@/hooks/useHistoricalActualCosts";
@@ -260,26 +261,18 @@ export function BudgetDetailsModal({
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  // Infer allocation mode from saved data when dialog opens
+  // Open on the saved Full amount / Divide by lots choice. Keyed on the saved bid only,
+  // so picking another vendor or a background refresh never flips the user's choice.
+  const savedBidPrice = availableBids.find(b => b.id === currentSelectedBidId)?.price || 0;
+  const savedBidMode = resolveBidAllocationMode(
+    budgetItem.budget_source === 'vendor-bid' ? budgetItem.bid_allocation_mode : null,
+    (budgetItem.quantity ?? 1) * (budgetItem.unit_price ?? 0),
+    savedBidPrice,
+    lotCount,
+  );
   useEffect(() => {
-    const isNear = (a: number, b: number, epsilon = 0.02) => Math.abs(a - b) < epsilon;
-
-    if (lotCount > 1 && selectedBidId && budgetItem.unit_price > 0 && availableBids.length > 0) {
-      const matchingBid = availableBids.find(b => b.id === selectedBidId);
-      if (matchingBid) {
-        const bidTotal = matchingBid.price;
-        const basePerLot = Math.floor((bidTotal / lotCount) * 100) / 100;
-        const remainderPerLot = Number((bidTotal - basePerLot * (lotCount - 1)).toFixed(2));
-        const savedPrice = budgetItem.unit_price;
-
-        if (isNear(savedPrice, basePerLot) || isNear(savedPrice, remainderPerLot)) {
-          setAllocationMode('per-lot');
-        } else {
-          setAllocationMode('full');
-        }
-      }
-    }
-  }, [lotCount, selectedBidId, budgetItem.unit_price, availableBids]);
+    if (isOpen) setAllocationMode(savedBidMode);
+  }, [isOpen, savedBidMode]);
 
   // Infer manual allocation mode by summing all sibling lot rows
   const { data: siblingRows } = useQuery({
@@ -541,7 +534,7 @@ export function BudgetDetailsModal({
   const selectedBidPrice = selectedBidId ? (availableBids.find(b => b.id === selectedBidId)?.price || 0) : 0;
   const hasMultipleLots = lotCount > 1;
   const perLotAmount = hasMultipleLots && selectedBidPrice > 0
-    ? Math.floor((selectedBidPrice / lotCount) * 100) / 100
+    ? bidPerLotAmount(selectedBidPrice, lotCount)
     : selectedBidPrice;
   const displayAmount = hasMultipleLots && allocationMode === 'per-lot' ? perLotAmount : selectedBidPrice;
   // Manual total = sum of all sub-lines (cent-precise)

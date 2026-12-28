@@ -4745,6 +4745,7 @@ export type Database = {
       project_budgets: {
         Row: {
           actual_amount: number | null
+          bid_allocation_mode: string | null
           budget_source: string | null
           comment: string | null
           cost_code_id: string
@@ -4766,6 +4767,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           actual_amount?: number | null
+          bid_allocation_mode?: string | null
           budget_source?: string | null
           comment?: string | null
           cost_code_id: string
@@ -4786,6 +4788,7 @@ export type Database = {
         }
         Update: {
           actual_amount?: number | null
+          bid_allocation_mode?: string | null
           budget_source?: string | null
           comment?: string | null
           cost_code_id?: string
@@ -7467,6 +7470,10 @@ export type Database = {
           p_project_id: string
           p_show: boolean
         }
+        Returns: undefined
+      }
+      sync_bid_budget: {
+        Args: { _bid_id?: string; _project_id: string }
         Returns: undefined
       }
       sync_po_budget: {

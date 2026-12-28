@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAllBiddingData } from './useBiddingData';
 import { useToast } from '@/hooks/use-toast';
+import { bidLineAmounts } from '@/lib/bidAllocation';
 
 export function useBudgetBidSelection(projectId: string, costCodeId: string) {
   const queryClient = useQueryClient();
@@ -34,6 +35,8 @@ export function useBudgetBidSelection(projectId: string, costCodeId: string) {
             selected_bid_id: bidId,
             quantity: bidTotal ? 1 : undefined,
             unit_price: bidTotal || undefined,
+            bid_allocation_mode: bidId ? 'full' : null,
+            ...(bidId ? { budget_source: 'vendor-bid' } : {}),
           })
           .eq('id', budgetItemId);
         
@@ -43,9 +46,6 @@ export function useBudgetBidSelection(projectId: string, costCodeId: string) {
 
       // Per-lot allocation: split across all lots
       if (bidTotal && bidId) {
-        const perLot = Math.floor((bidTotal / lotCount) * 100) / 100;
-        const lastLotAmount = Number((bidTotal - (perLot * (lotCount - 1))).toFixed(2));
-
         const { data: currentItem, error: fetchError } = await supabase
           .from('project_budgets')
           .select('cost_code_id, project_id')
@@ -64,11 +64,17 @@ export function useBudgetBidSelection(projectId: string, costCodeId: string) {
         if (allError) throw allError;
 
         if (allBudgetItems && allBudgetItems.length > 0) {
+          const amounts = bidLineAmounts(bidTotal, lotCount, allBudgetItems.length);
           for (let i = 0; i < allBudgetItems.length; i++) {
-            const amount = i === allBudgetItems.length - 1 ? lastLotAmount : perLot;
             const { error: updateError } = await supabase
               .from('project_budgets')
-              .update({ unit_price: amount, quantity: 1, selected_bid_id: bidId })
+              .update({
+                unit_price: amounts[i],
+                quantity: 1,
+                selected_bid_id: bidId,
+                bid_allocation_mode: 'per-lot',
+                budget_source: 'vendor-bid',
+              })
               .eq('id', allBudgetItems[i].id);
             if (updateError) throw updateError;
           }
