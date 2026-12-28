@@ -19,6 +19,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { calculateBudgetItemTotal } from "@/utils/budgetUtils";
+import { fetchBudgetSubcategoryTotals } from "@/lib/budgetSubcategoryTotals";
 import { LotSelector } from "@/components/budget/LotSelector";
 import { useBudgetLockStatus } from "@/hooks/useBudgetLockStatus";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -250,66 +251,7 @@ export function JobCostsContent({ projectId, onHeaderActionChange, asOfDate, onA
       }
 
 // Step 5.5: Calculate subcategory totals for items with has_subcategories
-const itemsWithSubcategories = budgetData?.filter(
-  item => (item.cost_codes as any)?.has_subcategories === true
-) || [];
-
-const subcategoryTotalsMap: Record<string, number> = {};
-
-if (itemsWithSubcategories.length > 0) {
-  // Get parent codes that have subcategories
-  const parentCodes = itemsWithSubcategories.map(item => (item.cost_codes as any)?.code).filter(Boolean);
-  
-  // Fetch child cost codes
-  const { data: childCostCodes } = await supabase
-    .from('cost_codes')
-    .select('id, code, parent_group, price, quantity')
-    .in('parent_group', parentCodes);
-  
-  // Fetch budget items for child cost codes
-  const childCostCodeIds = childCostCodes?.map(cc => cc.id) || [];
-  let childBudgetQuery = supabase
-    .from('project_budgets')
-    .select('id, cost_code_id, quantity, unit_price')
-    .eq('project_id', projectId)
-    .in('cost_code_id', childCostCodeIds);
-  
-  if (selectedLotId) {
-    childBudgetQuery = childBudgetQuery.or(`lot_id.eq.${selectedLotId},lot_id.is.null`);
-  }
-  
-  const { data: childBudgetItems } = await childBudgetQuery;
-  
-  // Create lookup maps
-  const budgetItemsByCostCode: Record<string, any> = {};
-  childBudgetItems?.forEach(item => {
-    budgetItemsByCostCode[item.cost_code_id] = item;
-  });
-  
-  const childCodesByParent: Record<string, any[]> = {};
-  childCostCodes?.forEach(child => {
-    if (!childCodesByParent[child.parent_group]) {
-      childCodesByParent[child.parent_group] = [];
-    }
-    childCodesByParent[child.parent_group].push(child);
-  });
-  
-  // Calculate totals for each parent budget item
-  for (const item of itemsWithSubcategories) {
-    const parentCode = (item.cost_codes as any)?.code;
-    const children = childCodesByParent[parentCode] || [];
-    let total = 0;
-    
-    for (const child of children) {
-      const budgetItem = budgetItemsByCostCode[child.id];
-      const quantity = budgetItem?.quantity ?? (child.quantity ? parseFloat(child.quantity) : 1);
-      const unitPrice = budgetItem?.unit_price ?? (child.price || 0);
-      total += (quantity || 0) * (unitPrice || 0);
-    }
-    
-    subcategoryTotalsMap[item.id] = total;
-  }
-}
+const subcategoryTotalsMap = await fetchBudgetSubcategoryTotals(budgetData || [], projectId);
 
 // Step 6: Calculate budgets aggregated to parent codes (match Budget UI)
 // Note: Child cost codes (with dots like 4470.1) are excluded to match Budget page behavior

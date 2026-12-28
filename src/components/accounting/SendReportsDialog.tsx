@@ -23,6 +23,7 @@ import { IncomeStatementPdfDocument } from '@/components/reports/pdf/IncomeState
 import { JobCostsPdfDocument } from '@/components/reports/pdf/JobCostsPdfDocument';
 import { AccountsPayablePdfDocument, APAgingBill } from '@/components/reports/pdf/AccountsPayablePdfDocument';
 import { calculateBudgetItemTotal } from '@/utils/budgetUtils';
+import { fetchBudgetSubcategoryTotals } from '@/lib/budgetSubcategoryTotals';
 import { compareCostCodes } from "@/lib/costCodeSort";
 import { fetchAllRows } from "@/lib/supabasePaginate";
 import { isOpenForAging, toCents } from "@/lib/apAgingOpen";
@@ -574,55 +575,17 @@ export function SendReportsDialog({ projectId, open, onOpenChange }: SendReports
           }
 
           // Step 6: Calculate budgets aggregated to parent codes (match JobCostsContent.tsx)
-          const sumChildrenByParent: Record<string, number> = {};
-          const parentItemTotals: Record<string, number> = {};
-          const parentsWithChildren = new Set<string>();
+          // Child codes (4470.1) are only detail; the parent line holds the budget.
+          const subcategoryTotalsMap = await fetchBudgetSubcategoryTotals(budgetData || [], projectId);
+          const budgetsByParentCode: Record<string, number> = {};
           const parentNamesByCode: Record<string, string> = {};
 
           budgetData?.forEach(item => {
-            if (!item.cost_code_id || !item.cost_codes) return;
-            const code = (item.cost_codes as any).code as string;
-            const name = (item.cost_codes as any).name as string;
-            const parentCode = getParentCode(code);
-            const isChild = code.includes('.');
-            const total = calculateBudgetItemTotal(item, 0, false);
-
-            if (isChild) {
-              sumChildrenByParent[parentCode] = (sumChildrenByParent[parentCode] || 0) + total;
-              parentsWithChildren.add(parentCode);
-              if (!parentNamesByCode[parentCode]) {
-                const parentData = Object.values(costCodeData).find(cd => cd.code === parentCode);
-                if (parentData) parentNamesByCode[parentCode] = parentData.name;
-              }
-            } else {
-              parentItemTotals[parentCode] = (parentItemTotals[parentCode] || 0) + total;
-              parentNamesByCode[parentCode] = name;
-            }
-          });
-
-          // Fetch missing parent names
-          const missingParentCodes = Array.from(parentsWithChildren).filter(pc => !parentNamesByCode[pc]);
-          if (missingParentCodes.length > 0) {
-            const { data: parentCodeNames } = await supabase
-              .from('cost_codes')
-              .select('code, name')
-              .in('code', missingParentCodes);
-            parentCodeNames?.forEach(cc => {
-              parentNamesByCode[cc.code] = cc.name;
-            });
-          }
-
-          // Build budgets by parent code
-          const budgetsByParentCode: Record<string, number> = {};
-          const allParentCodesSet = new Set<string>([
-            ...Object.keys(parentItemTotals),
-            ...Object.keys(sumChildrenByParent),
-          ]);
-
-          allParentCodesSet.forEach(pc => {
-            budgetsByParentCode[pc] = parentsWithChildren.has(pc)
-              ? (sumChildrenByParent[pc] || 0)
-              : (parentItemTotals[pc] || 0);
+            const cc = item.cost_codes as any;
+            if (!item.cost_code_id || !cc || cc.code.includes('.')) return;
+            const total = calculateBudgetItemTotal(item, subcategoryTotalsMap[item.id], false);
+            budgetsByParentCode[cc.code] = (budgetsByParentCode[cc.code] || 0) + total;
+            parentNamesByCode[cc.code] = cc.name;
           });
 
           // Step 7: Aggregate actuals to parent codes

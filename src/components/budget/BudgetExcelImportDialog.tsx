@@ -316,6 +316,7 @@ export function BudgetExcelImportDialog({
       });
 
       queryClient.invalidateQueries({ queryKey: ['project-budgets'] });
+      queryClient.invalidateQueries({ queryKey: ['job-costs'] });
       handleClose();
     } catch (err: any) {
       console.error('Import error:', err);

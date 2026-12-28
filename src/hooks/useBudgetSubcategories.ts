@@ -3,6 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import type { Tables } from '@/integrations/supabase/types';
 import { useState, useEffect } from 'react';
 import { compareCostCodes } from '@/lib/costCodeSort';
+import { toast } from '@/hooks/use-toast';
 
 type CostCode = Tables<'cost_codes'>;
 type BudgetItem = Tables<'project_budgets'> & {
@@ -61,7 +62,10 @@ export function useBudgetSubcategories(
           id: budgetItem?.id || costCode.id,
           cost_code_id: costCode.id,
           project_id: projectId,
-          quantity: budgetItem?.quantity || (costCode.quantity ? parseFloat(costCode.quantity) : 1),
+          // A priced line keeps a saved quantity of 0; an untouched 0/0 line uses the cost code defaults.
+          quantity: budgetItem?.unit_price
+            ? budgetItem.quantity ?? 0
+            : budgetItem?.quantity || (costCode.quantity ? parseFloat(costCode.quantity) : 1),
           unit_price: budgetItem?.unit_price || costCode.price || 0,
           actual_amount: budgetItem?.actual_amount || 0,
           created_at: budgetItem?.created_at || new Date().toISOString(),
@@ -132,8 +136,13 @@ export function useBudgetSubcategories(
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['budget-subcategory-selections', budgetItemId] });
+      queryClient.invalidateQueries({ queryKey: ['all-budget-subcategories', projectId] });
       queryClient.invalidateQueries({ queryKey: ['project-budgets', projectId] });
       queryClient.invalidateQueries({ queryKey: ['job-costs'] });
+    },
+    onError: (error: any) => {
+      queryClient.invalidateQueries({ queryKey: ['budget-subcategory-selections', budgetItemId] });
+      toast({ title: 'Budget not updated', description: error?.message || 'Please try again.', variant: 'destructive' });
     },
   });
 
@@ -174,8 +183,13 @@ export function useBudgetSubcategories(
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['budget-subcategories', projectId, costCodeId] });
+      queryClient.invalidateQueries({ queryKey: ['all-budget-subcategories', projectId] });
       queryClient.invalidateQueries({ queryKey: ['project-budgets', projectId] });
       queryClient.invalidateQueries({ queryKey: ['job-costs'] });
+    },
+    onError: (error: any) => {
+      queryClient.invalidateQueries({ queryKey: ['budget-subcategory-selections', budgetItemId] });
+      toast({ title: 'Budget not updated', description: error?.message || 'Please try again.', variant: 'destructive' });
     },
   });
 

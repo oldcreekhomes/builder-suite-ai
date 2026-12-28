@@ -34,6 +34,8 @@ export const calculateBudgetItemTotal = (
         }
         const selectedBid = item.selected_bid as any;
         if (selectedBid?.price) return selectedBid.price;
+        // Applied at $0. Older lines with no bid and quantity 0 were never applied, so they keep the fallback below.
+        if (item.quantity > 0) return 0;
         break;
       
       case 'estimate':
@@ -51,7 +53,7 @@ export const calculateBudgetItemTotal = (
         if (historicalActualCost !== undefined && historicalActualCost !== null) {
           return historicalActualCost;
         }
-        break;
+        return 0;
       
       case 'settings':
         if (costCode?.price) {
@@ -61,6 +63,7 @@ export const calculateBudgetItemTotal = (
       
       case 'actual':
       case 'manual':
+      case 'purchase-orders':
         return (item.quantity || 0) * (item.unit_price || 0);
     }
   }

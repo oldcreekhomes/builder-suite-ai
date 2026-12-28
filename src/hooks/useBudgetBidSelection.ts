@@ -8,7 +8,7 @@ import { bidLineAmounts } from '@/lib/bidAllocation';
 export function useBudgetBidSelection(projectId: string, costCodeId: string) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const { data: allBiddingPackages } = useAllBiddingData(projectId);
+  const { data: allBiddingPackages, isSuccess: bidsLoaded, isPlaceholderData: bidsStale } = useAllBiddingData(projectId);
 
   // Filter bids for this specific cost code
   const availableBids = useMemo(() => {
@@ -33,8 +33,8 @@ export function useBudgetBidSelection(projectId: string, costCodeId: string) {
           .from('project_budgets')
           .update({ 
             selected_bid_id: bidId,
-            quantity: bidTotal ? 1 : undefined,
-            unit_price: bidTotal || undefined,
+            // $0 is a real amount and must replace the old one.
+            ...(bidTotal !== undefined ? { quantity: 1, unit_price: bidTotal } : {}),
             bid_allocation_mode: bidId ? 'full' : null,
             ...(bidId ? { budget_source: 'vendor-bid' } : {}),
           })
@@ -45,7 +45,7 @@ export function useBudgetBidSelection(projectId: string, costCodeId: string) {
       }
 
       // Per-lot allocation: split across all lots
-      if (bidTotal && bidId) {
+      if (bidTotal !== undefined && bidId) {
         const { data: currentItem, error: fetchError } = await supabase
           .from('project_budgets')
           .select('cost_code_id, project_id')
@@ -101,6 +101,7 @@ export function useBudgetBidSelection(projectId: string, costCodeId: string) {
 
   return {
     availableBids,
+    bidsReady: bidsLoaded && !bidsStale,
     selectBid: selectBidMutation.mutate,
     isLoading: selectBidMutation.isPending
   };

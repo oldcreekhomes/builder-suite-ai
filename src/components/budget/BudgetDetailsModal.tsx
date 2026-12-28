@@ -110,7 +110,7 @@ export function BudgetDetailsModal({
     return lid ? `${pid}::${lid}` : pid;
   });
   const parsedHistorical = selectedHistoricalProjectId ? parseHistoricalKey(selectedHistoricalProjectId) : null;
-  const { data: historicalCosts } = useHistoricalActualCosts(parsedHistorical?.projectId || null, parsedHistorical?.lotId);
+  const { data: historicalCosts, isSuccess: historicalLoaded, isPlaceholderData: historicalStale } = useHistoricalActualCosts(parsedHistorical?.projectId || null, parsedHistorical?.lotId);
 
   // Amount already saved on this budget row (used as a fallback so the dialog
   // always agrees with the budget table).
@@ -161,7 +161,7 @@ export function BudgetDetailsModal({
   const [activeTab, setActiveTab] = useState(getInitialTab());
 
   // PO tab - query PO count/total for this cost code (lazy: only when PO tab is active)
-  const { data: poData } = useQuery({
+  const { data: poData, isFetching: isPoFetching } = useQuery({
     queryKey: ['budget-purchase-orders-summary', projectId, costCode.id],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -225,7 +225,7 @@ export function BudgetDetailsModal({
   const [editingValue, setEditingValue] = useState<string>('');
 
   // Vendor Bid tab state and logic
-  const { availableBids, selectBid, isLoading: isBidLoading } = useBudgetBidSelection(projectId, costCode.id);
+  const { availableBids, bidsReady, selectBid, isLoading: isBidLoading } = useBudgetBidSelection(projectId, costCode.id);
   const [selectedBidId, setSelectedBidId] = useState<string | null>(currentSelectedBidId || null);
 
   // Manual tab state - store as strings to allow empty inputs
@@ -571,6 +571,14 @@ export function BudgetDetailsModal({
       ? rawHistoricalCostForCode
       : (isSavedHistoricalSelection ? savedHistoricalAmount : 0);
 
+  // Apply saves the total on screen, $0 included, so it waits until that total has really loaded.
+  const canApplyTab =
+    activeTab === 'estimate' ? isEstimateReady
+    : activeTab === 'vendor-bid' ? bidsReady
+    : activeTab === 'purchase-orders' ? !!poData && !isPoFetching && (poData.total === 0 || poAllocationAmount > 0)
+    : activeTab === 'historical' ? !!selectedHistoricalProjectId && historicalLoaded && !historicalStale
+    : activeTab !== 'actual'; // Actual is view-only
+
   const handleApply = async () => {
     if (isLocked) return;
     
@@ -582,14 +590,14 @@ export function BudgetDetailsModal({
     const source = activeTab as 'estimate' | 'vendor-bid' | 'manual' | 'purchase-orders' | 'historical';
     
     if (source === 'vendor-bid') {
-      const shouldDivide = hasMultipleLots && allocationMode === 'per-lot';
+      const shouldDivide = hasMultipleLots && !!selectedBidId && allocationMode === 'per-lot';
       selectBid(
         { 
           budgetItemId: budgetItem.id, 
           bidId: selectedBidId, 
           allocationMode: shouldDivide ? 'per-lot' : 'full',
           lotCount: shouldDivide ? lotCount : undefined, 
-          bidTotal: selectedBidPrice || undefined,
+          bidTotal: selectedBidPrice,
         },
         {
           onSuccess: () => {
@@ -769,12 +777,12 @@ export function BudgetDetailsModal({
         budgetItemId: budgetItem.id,
         source: 'purchase-orders',
         manualQuantity: 1,
-        manualUnitPrice: shouldDivide ? poAllocationAmount : (poData?.total || 0),
+        manualUnitPrice: shouldDivide && poData?.total ? poAllocationAmount : (poData?.total || 0),
         poAllocationMode: shouldDivide ? 'per-lot' : 'full',
       });
       onClose();
     } else if (source === 'historical') {
-      if (selectedHistoricalProjectId && historicalCostForCode > 0) {
+      if (selectedHistoricalProjectId) {
         const parsed = parseHistoricalKey(selectedHistoricalProjectId);
         updateSource({
           budgetItemId: budgetItem.id,
@@ -1446,7 +1454,7 @@ export function BudgetDetailsModal({
           </Button>
           <Button 
             onClick={handleApply} 
-            disabled={isLocked || isUpdating || isBidLoading || (activeTab === 'estimate' && !isEstimateReady)}
+            disabled={isLocked || isUpdating || isBidLoading || !canApplyTab}
           >
             {isUpdating || isBidLoading ? 'Applying...' : 'Apply'}
           </Button>
