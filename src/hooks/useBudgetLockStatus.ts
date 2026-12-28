@@ -77,6 +77,7 @@ export const useBudgetLockStatus = (projectId: string) => {
       queryClient.invalidateQueries({ queryKey: ['project-lock-status', projectId] });
       queryClient.invalidateQueries({ queryKey: ['project', projectId] });
       queryClient.invalidateQueries({ queryKey: ['job-costs'] });
+      queryClient.invalidateQueries({ queryKey: ['project-budgets', projectId] });
       toast({
         title: "Budget Unlocked",
         description: "The budget has been unlocked successfully",

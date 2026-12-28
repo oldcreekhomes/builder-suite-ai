@@ -36,7 +36,7 @@ export function useBudgetData(projectId: string, lotId?: string | null) {
     },
     enabled: !!projectId,
     placeholderData: (previousData) => previousData,
-    staleTime: 60000,
+    staleTime: 0, // purchase orders update these rows server-side
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });

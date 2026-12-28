@@ -11,6 +11,7 @@ interface UpdateBudgetSourceParams {
   historicalLotId?: string | null;
   manualQuantity?: number | null;
   manualUnitPrice?: number | null;
+  poAllocationMode?: 'full' | 'per-lot';
 }
 
 export function useBudgetSourceUpdate(projectId: string) {
@@ -47,6 +48,7 @@ export function useBudgetSourceUpdate(projectId: string) {
           updateData.unit_price = params.manualUnitPrice;
         }
       } else if (params.source === 'purchase-orders') {
+        updateData.po_allocation_mode = params.poAllocationMode ?? 'full';
         updateData.selected_bid_id = null;
         updateData.historical_project_id = null;
         updateData.historical_lot_id = null;

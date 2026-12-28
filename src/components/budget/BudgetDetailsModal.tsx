@@ -173,7 +173,7 @@ export function BudgetDetailsModal({
       return { count: data?.length || 0, total };
     },
     enabled: isOpen && !!projectId && !!costCode.id && activeTab === 'purchase-orders',
-    staleTime: 60_000,
+    staleTime: 0,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     placeholderData: (prev) => prev,
@@ -776,6 +776,7 @@ export function BudgetDetailsModal({
         source: 'purchase-orders',
         manualQuantity: 1,
         manualUnitPrice: shouldDivide ? poAllocationAmount : (poData?.total || 0),
+        poAllocationMode: shouldDivide ? 'per-lot' : 'full',
       });
       onClose();
     } else if (source === 'historical') {
@@ -1347,6 +1348,7 @@ export function BudgetDetailsModal({
                 lotCount={lotCount}
                 isLocked={isLocked}
                 budgetItemUnitPrice={budgetItem.unit_price}
+                savedAllocationMode={budgetItem.budget_source === 'purchase-orders' ? budgetItem.po_allocation_mode : null}
                 onAllocationChange={(mode, amount) => {
                   setPoAllocationMode(mode);
                   setPoAllocationAmount(amount);

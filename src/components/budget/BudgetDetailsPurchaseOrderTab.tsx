@@ -16,6 +16,7 @@ interface BudgetDetailsPurchaseOrderTabProps {
   lotCount?: number;
   isLocked?: boolean;
   budgetItemUnitPrice?: number;
+  savedAllocationMode?: string | null;
   onAllocationChange?: (mode: 'full' | 'per-lot', amount: number) => void;
 }
 
@@ -25,6 +26,7 @@ export function BudgetDetailsPurchaseOrderTab({
   lotCount = 1,
   isLocked = false,
   budgetItemUnitPrice,
+  savedAllocationMode,
   onAllocationChange,
 }: BudgetDetailsPurchaseOrderTabProps) {
   const navigate = useNavigate();
@@ -69,7 +71,7 @@ export function BudgetDetailsPurchaseOrderTab({
       return enrichedPOs;
     },
     enabled: !!projectId && !!costCodeId,
-    staleTime: 60_000,
+    staleTime: 0,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     placeholderData: (prev) => prev,
@@ -82,8 +84,12 @@ export function BudgetDetailsPurchaseOrderTab({
     : totalAmount;
   const displayAmount = hasMultipleLots && allocationMode === 'per-lot' ? perLotAmount : totalAmount;
 
-  // Infer allocation mode from saved data
+  // Use the saved allocation mode; infer it from the amount only when none is saved
   useEffect(() => {
+    if (savedAllocationMode === 'full' || savedAllocationMode === 'per-lot') {
+      setAllocationMode(savedAllocationMode);
+      return;
+    }
     if (hasMultipleLots && budgetItemUnitPrice && budgetItemUnitPrice > 0 && totalAmount > 0) {
       const isNear = (a: number, b: number, epsilon = 0.02) => Math.abs(a - b) < epsilon;
       const basePerLot = Math.floor((totalAmount / lotCount) * 100) / 100;
@@ -95,7 +101,7 @@ export function BudgetDetailsPurchaseOrderTab({
         setAllocationMode('full');
       }
     }
-  }, [hasMultipleLots, budgetItemUnitPrice, totalAmount, lotCount]);
+  }, [hasMultipleLots, budgetItemUnitPrice, totalAmount, lotCount, savedAllocationMode]);
 
   // Notify parent of allocation changes
   useEffect(() => {
