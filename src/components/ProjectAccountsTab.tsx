@@ -8,13 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ChevronDown, ChevronRight, Star, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Star, Plus } from "lucide-react";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { groupAccountsByParent } from "@/lib/accountHierarchy";
 import { useProjectAccountNames, resolveAccountName } from "@/hooks/useProjectAccountNames";
 import { AddProjectAccountDialog } from "@/components/AddProjectAccountDialog";
-import { DeleteConfirmationDialog } from "@/components/ui/delete-confirmation-dialog";
+import { DeleteButton } from "@/components/ui/delete-button";
 import { fetchAllRows } from "@/lib/supabasePaginate";
 import { canHaveReconcileSetting, isReconcilable } from "@/lib/reconcilableAccounts";
 import { reconcilableAccountsKey, useProjectReconcileSettings, useSetProjectReconcile } from "@/hooks/useProjectReconcileSettings";
@@ -52,17 +52,15 @@ export function ProjectAccountsTab({ projectId }: ProjectAccountsTabProps) {
     asset: true, liability: true, equity: true, revenue: true, expense: true,
   });
   const [addOpen, setAddOpen] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<Account | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const deleteProjectAccount = async () => {
-    if (!deleteTarget) return;
+  const deleteProjectAccount = async (account: Account) => {
     setIsDeleting(true);
     // Block delete if the account has any activity in this project
     const { data: activity, error: actErr } = await supabase
       .from('journal_entry_lines')
       .select('id')
-      .eq('account_id', deleteTarget.id)
+      .eq('account_id', account.id)
       .eq('project_id', projectId)
       .limit(1);
     if (actErr) {
@@ -72,10 +70,9 @@ export function ProjectAccountsTab({ projectId }: ProjectAccountsTabProps) {
     }
     if ((activity ?? []).length > 0) {
       setIsDeleting(false);
-      setDeleteTarget(null);
       toast({
         title: "Cannot delete account",
-        description: `${deleteTarget.code} ${deleteTarget.name} has activity in this project. Reassign or remove the activity first.`,
+        description: `${account.code} ${account.name} has activity in this project. Reassign or remove the activity first.`,
         variant: "destructive",
       });
       return;
@@ -83,10 +80,9 @@ export function ProjectAccountsTab({ projectId }: ProjectAccountsTabProps) {
     const { error } = await supabase
       .from('accounts')
       .delete()
-      .eq('id', deleteTarget.id)
+      .eq('id', account.id)
       .eq('project_id', projectId);
     setIsDeleting(false);
-    setDeleteTarget(null);
     if (error) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
       return;
@@ -404,17 +400,15 @@ export function ProjectAccountsTab({ projectId }: ProjectAccountsTabProps) {
             </Badge>
           )}
           {isProjectScoped && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
-              aria-label={`Delete ${account.code} - ${displayName}`}
-              title="Delete permanently"
-              onClick={() => setDeleteTarget(account)}
+            <DeleteButton
+              onDelete={() => deleteProjectAccount(account)}
+              title="Delete project-only account"
+              description={`Permanently delete ${account.code} - ${displayName} from this project? This cannot be undone.`}
+              className="h-7 w-7 p-0 shrink-0"
+              isLoading={isDeleting}
             >
-              <Trash2 className="h-4 w-4" />
-            </Button>
+              <span className="sr-only">{`Delete ${account.code} - ${displayName}`}</span>
+            </DeleteButton>
           )}
         </div>
 
@@ -528,15 +522,6 @@ export function ProjectAccountsTab({ projectId }: ProjectAccountsTabProps) {
         open={addOpen}
         onOpenChange={setAddOpen}
         existingAccounts={accounts ?? []}
-      />
-
-      <DeleteConfirmationDialog
-        open={!!deleteTarget}
-        onOpenChange={(o) => !o && setDeleteTarget(null)}
-        title="Delete project-only account"
-        description={deleteTarget ? `Permanently delete ${deleteTarget.code} - ${deleteTarget.name} from this project? This cannot be undone.` : ''}
-        onConfirm={deleteProjectAccount}
-        isLoading={isDeleting}
       />
     </div>
   );
