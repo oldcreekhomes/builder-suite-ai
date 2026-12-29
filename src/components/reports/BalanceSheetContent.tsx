@@ -440,7 +440,7 @@ export function BalanceSheetContent({ projectId, onHeaderActionChange, asOfDate,
       const hasChildren = children.length > 0;
       const isExpanded = expandedAccounts.has(root.id);
       const rolledUpBalance = hasChildren
-        ? root.balance + children.reduce((sum, c) => sum + c.balance, 0)
+        ? (Math.round(root.balance * 100) + children.reduce((sum, c) => sum + Math.round(c.balance * 100), 0)) / 100
         : root.balance;
 
       elements.push(
@@ -464,7 +464,7 @@ export function BalanceSheetContent({ projectId, onHeaderActionChange, asOfDate,
             </span>
           </span>
           <span className={hasChildren ? undefined : "cursor-pointer"} onClick={hasChildren ? undefined : () => onSelect(root)}>
-            {fmt(isExpanded ? root.balance : rolledUpBalance)}
+            {fmt(rolledUpBalance)}
           </span>
         </div>
       );

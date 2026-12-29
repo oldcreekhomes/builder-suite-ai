@@ -1,6 +1,10 @@
 import React from 'react';
 import { Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer';
-import { collapseAccountHierarchy, flattenAccountHierarchy } from '@/lib/accountHierarchy';
+import {
+  collapseAccountHierarchy,
+  flattenAccountHierarchy,
+  flattenAccountHierarchyWithTotals,
+} from '@/lib/accountHierarchy';
 import { formatUsdCurrency } from '@/lib/currency';
 import { compareCostCodes } from '@/lib/costCodeSort';
 
@@ -191,8 +195,11 @@ export const BalanceSheetPdfDocument: React.FC<BalanceSheetPdfDocumentProps> = (
     const parentIds = new Set(
       sortedAccounts.map((account) => account.parent_id).filter((id): id is string => Boolean(id))
     );
+    const displayAccounts = collapsed
+      ? flattenAccountHierarchy(sortedAccounts)
+      : flattenAccountHierarchyWithTotals(sortedAccounts);
 
-    return flattenAccountHierarchy(sortedAccounts).map((account) => {
+    return displayAccounts.map((account) => {
       const isParent = parentIds.has(account.id);
       const isSubaccount = account._depth > 0;
 

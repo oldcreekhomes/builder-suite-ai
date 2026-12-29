@@ -65,6 +65,42 @@ export function flattenAccountHierarchy<T extends HierarchicalAccount>(
   return result;
 }
 
+function sumAccountCents<T extends HierarchicalAccount & { balance: number }>(
+  account: T,
+  childrenMap: Record<string, T[]>
+): number {
+  return (childrenMap[account.id] ?? []).reduce(
+    (sum, child) => sum + sumAccountCents(child, childrenMap),
+    Math.round(account.balance * 100)
+  );
+}
+
+/**
+ * Flattens a hierarchical account list like flattenAccountHierarchy, while
+ * rolling sub-account balances into each parent row using cent-exact math.
+ */
+export function flattenAccountHierarchyWithTotals<
+  T extends HierarchicalAccount & { balance: number }
+>(accounts: T[]): Array<T & { _depth: number }> {
+  const { roots, childrenMap } = groupAccountsByParent(accounts);
+  const result: Array<T & { _depth: number }> = [];
+
+  for (const root of roots) {
+    const children = childrenMap[root.id];
+    const rootBalance = children?.length
+      ? sumAccountCents(root, childrenMap) / 100
+      : root.balance;
+    result.push({ ...root, balance: rootBalance, _depth: 0 });
+    if (children) {
+      for (const child of children) {
+        result.push({ ...child, _depth: 1 });
+      }
+    }
+  }
+
+  return result;
+}
+
 /**
  * Keeps only root accounts, each carrying the cent-exact total of itself and
  * every account under it, so collapsed rows still add up to the section total.
@@ -73,11 +109,8 @@ export function collapseAccountHierarchy<T extends HierarchicalAccount & { balan
   accounts: T[]
 ): T[] {
   const { roots, childrenMap } = groupAccountsByParent(accounts);
-  const totalCents = (account: T): number =>
-    (childrenMap[account.id] ?? []).reduce(
-      (sum, child) => sum + totalCents(child),
-      Math.round(account.balance * 100)
-    );
-
-  return roots.map((root) => ({ ...root, balance: totalCents(root) / 100 }));
+  return roots.map((root) => ({
+    ...root,
+    balance: sumAccountCents(root, childrenMap) / 100,
+  }));
 }
