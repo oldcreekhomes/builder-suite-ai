@@ -474,7 +474,7 @@ export function ProjectAccountsTab({ projectId }: ProjectAccountsTabProps) {
   };
 
   return (
-    <div className="space-y-2 py-2 max-h-[60vh] overflow-y-auto">
+    <div className="space-y-2 py-2">
       <div className="flex items-start justify-between gap-3 mb-3">
         <p className="text-sm text-muted-foreground">
           Uncheck an account to make it inactive on this project. Inactive accounts are hidden from the project's reports and account lists until you check them again.
