@@ -50,7 +50,7 @@ export function ProjectEmployeeAccessTab({ projectId }: Props) {
   return (
     <div className="space-y-2">
       <p className="text-sm text-muted-foreground">Uncheck anyone who should not see this job.</p>
-      <div className="border rounded-md max-h-[400px] overflow-y-auto divide-y">
+      <div className="border rounded-md divide-y">
         {sorted.map((u) => {
           const hasAccess = u.role === "owner" || !excluded.has(u.id);
           return (

@@ -97,7 +97,7 @@ export function LocalLotManagementSection({ lots, onChange }: Props) {
         </Button>
       </div>
 
-      <div className="border rounded-md max-h-[240px] overflow-y-auto">
+      <div className="border rounded-md">
         <Table>
           <TableHeader>
             <TableRow>
