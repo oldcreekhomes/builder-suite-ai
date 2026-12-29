@@ -1,6 +1,6 @@
 import React from 'react';
 import { Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer';
-import { flattenAccountHierarchy } from '@/lib/accountHierarchy';
+import { collapseAccountHierarchy, flattenAccountHierarchy } from '@/lib/accountHierarchy';
 import { formatUsdCurrency } from '@/lib/currency';
 import { compareCostCodes } from '@/lib/costCodeSort';
 
@@ -165,6 +165,8 @@ interface BalanceSheetPdfDocumentProps {
   totalAssets: number;
   totalLiabilities: number;
   totalEquity: number;
+  /** Show only main accounts, with their sub-accounts rolled into the balance. */
+  collapsed?: boolean;
 }
 
 export const BalanceSheetPdfDocument: React.FC<BalanceSheetPdfDocumentProps> = ({
@@ -176,6 +178,7 @@ export const BalanceSheetPdfDocument: React.FC<BalanceSheetPdfDocumentProps> = (
   totalAssets,
   totalLiabilities,
   totalEquity,
+  collapsed = false,
 }) => {
   const formatAsOfDate = (dateString: string): string => {
     const [year, month, day] = dateString.split('-');
@@ -183,7 +186,8 @@ export const BalanceSheetPdfDocument: React.FC<BalanceSheetPdfDocumentProps> = (
   };
 
   const renderAccountRows = (accounts: AccountBalance[]) => {
-    const sortedAccounts = accounts.slice().sort(compareCostCodes);
+    const visibleAccounts = collapsed ? collapseAccountHierarchy(accounts) : accounts;
+    const sortedAccounts = visibleAccounts.slice().sort(compareCostCodes);
     const parentIds = new Set(
       sortedAccounts.map((account) => account.parent_id).filter((id): id is string => Boolean(id))
     );

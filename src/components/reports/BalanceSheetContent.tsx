@@ -4,6 +4,16 @@ import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/supabasePaginate";
 import { useAuth } from "@/hooks/useAuth";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AccountDetailDialog } from "@/components/accounting/AccountDetailDialog";
 import { format } from "date-fns";
@@ -51,6 +61,7 @@ export function BalanceSheetContent({ projectId, onHeaderActionChange, asOfDate,
   const queryClient = useQueryClient();
   const [selectedAccount, setSelectedAccount] = useState<AccountBalance | null>(null);
   const [expandedAccounts, setExpandedAccounts] = useState<Set<string>>(new Set());
+  const [exportPromptOpen, setExportPromptOpen] = useState(false);
   const { data: nameOverrides } = useProjectAccountNames(projectId);
   const { exportPdf, isExportingPdf, isAddressLoading, projectAddress } = useReportPdfExport(projectId);
   
@@ -308,7 +319,7 @@ export function BalanceSheetContent({ projectId, onHeaderActionChange, asOfDate,
     }).format(value);
   };
 
-  const handleExportPdf = () => {
+  const handleExportPdf = (collapsed: boolean) => {
     if (!displayData) return;
     const asOf = format(asOfDate, 'yyyy-MM-dd');
     exportPdf(
@@ -321,6 +332,7 @@ export function BalanceSheetContent({ projectId, onHeaderActionChange, asOfDate,
         totalAssets={displayData.totalAssets}
         totalLiabilities={displayData.totalLiabilities}
         totalEquity={displayData.totalEquity}
+        collapsed={collapsed}
       />,
       `Balance_Sheet_Report-${asOf}.pdf`,
       'balance sheet'
@@ -331,7 +343,7 @@ export function BalanceSheetContent({ projectId, onHeaderActionChange, asOfDate,
     <ReportHeaderControls
       asOfDate={asOfDate}
       onAsOfDateChange={onAsOfDateChange}
-      onExportPdf={handleExportPdf}
+      onExportPdf={() => setExportPromptOpen(true)}
       isExportingPdf={isExportingPdf}
       exportDisabled={!displayData || !!error || isAddressLoading}
     />
@@ -599,6 +611,22 @@ export function BalanceSheetContent({ projectId, onHeaderActionChange, asOfDate,
           </div>
         </div>
       )}
+
+      <AlertDialog open={exportPromptOpen} onOpenChange={setExportPromptOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Do you want the accounts expanded or collapsed?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Expanded lists every sub-account. Collapsed shows only the main accounts with their totals.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => handleExportPdf(false)}>Expanded</AlertDialogAction>
+            <AlertDialogAction onClick={() => handleExportPdf(true)}>Collapsed</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AccountDetailDialog
         accountId={selectedAccount?.id || null}

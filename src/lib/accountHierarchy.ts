@@ -64,3 +64,20 @@ export function flattenAccountHierarchy<T extends HierarchicalAccount>(
 
   return result;
 }
+
+/**
+ * Keeps only root accounts, each carrying the cent-exact total of itself and
+ * every account under it, so collapsed rows still add up to the section total.
+ */
+export function collapseAccountHierarchy<T extends HierarchicalAccount & { balance: number }>(
+  accounts: T[]
+): T[] {
+  const { roots, childrenMap } = groupAccountsByParent(accounts);
+  const totalCents = (account: T): number =>
+    (childrenMap[account.id] ?? []).reduce(
+      (sum, child) => sum + totalCents(child),
+      Math.round(account.balance * 100)
+    );
+
+  return roots.map((root) => ({ ...root, balance: totalCents(root) / 100 }));
+}
