@@ -1,5 +1,7 @@
 import React from 'react';
 import { Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer';
+import { formatUsdCurrency } from '@/lib/currency';
+import { compareCostCodes } from '@/lib/costCodeSort';
 
 const styles = StyleSheet.create({
   page: {
@@ -20,6 +22,13 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: '#666',
     marginBottom: 2,
+  },
+  asOfDate: {
+    fontSize: 11,
+    fontWeight: 'bold',
+    marginTop: 12,
+    color: '#000',
+    textAlign: 'center',
   },
   sectionHeader: {
     fontSize: 11,
@@ -128,15 +137,9 @@ export const IncomeStatementPdfDocument: React.FC<IncomeStatementPdfDocumentProp
   totalExpenses,
   netIncome,
 }) => {
-  const formatCurrency = (value: number | null | undefined): string => {
-    if (value === null || value === undefined) return '-';
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(value);
-  };
+  const [year, month, day] = asOfDate.split('-');
+  const sortedRevenue = revenue.slice().sort(compareCostCodes);
+  const sortedExpenses = expenses.slice().sort(compareCostCodes);
 
   return (
     <Document>
@@ -144,16 +147,17 @@ export const IncomeStatementPdfDocument: React.FC<IncomeStatementPdfDocumentProp
         <View style={styles.header}>
           <Text style={styles.title}>Income Statement</Text>
           {projectAddress && <Text style={styles.subtitle}>{projectAddress}</Text>}
+          <Text style={styles.asOfDate}>As of {month}-{day}-{year}</Text>
         </View>
 
         {/* Revenue Section */}
         <Text style={styles.sectionHeader}>REVENUE</Text>
         <View style={styles.table}>
-          {revenue.map((account) => (
+          {sortedRevenue.map((account) => (
             <View key={account.id} style={styles.tableRow}>
               <Text style={styles.accountCode}>{account.code}</Text>
               <Text style={styles.accountName}>{account.name}</Text>
-              <Text style={styles.amount}>{formatCurrency(account.balance)}</Text>
+              <Text style={styles.amount}>{formatUsdCurrency(account.balance)}</Text>
             </View>
           ))}
         </View>
@@ -162,18 +166,18 @@ export const IncomeStatementPdfDocument: React.FC<IncomeStatementPdfDocumentProp
         <View style={styles.subtotalRow}>
           <Text style={{ width: '75%', fontSize: 10 }}>Total Revenue</Text>
           <Text style={{ width: '25%', textAlign: 'right', fontSize: 10 }}>
-            {formatCurrency(totalRevenue)}
+            {formatUsdCurrency(totalRevenue)}
           </Text>
         </View>
 
         {/* Expenses Section */}
         <Text style={styles.sectionHeader}>EXPENSES</Text>
         <View style={styles.table}>
-          {expenses.map((account) => (
+          {sortedExpenses.map((account) => (
             <View key={account.id} style={styles.tableRow}>
               <Text style={styles.accountCode}>{account.code}</Text>
               <Text style={styles.accountName}>{account.name}</Text>
-              <Text style={styles.amount}>{formatCurrency(account.balance)}</Text>
+              <Text style={styles.amount}>{formatUsdCurrency(account.balance)}</Text>
             </View>
           ))}
         </View>
@@ -182,7 +186,7 @@ export const IncomeStatementPdfDocument: React.FC<IncomeStatementPdfDocumentProp
         <View style={styles.subtotalRow}>
           <Text style={{ width: '75%', fontSize: 10 }}>Total Expenses</Text>
           <Text style={{ width: '25%', textAlign: 'right', fontSize: 10 }}>
-            {formatCurrency(totalExpenses)}
+            {formatUsdCurrency(totalExpenses)}
           </Text>
         </View>
 
@@ -190,7 +194,7 @@ export const IncomeStatementPdfDocument: React.FC<IncomeStatementPdfDocumentProp
         <View style={styles.netIncomeRow}>
           <Text style={{ width: '75%' }}>Net Income</Text>
           <Text style={{ width: '25%', textAlign: 'right' }}>
-            {formatCurrency(netIncome)}
+            {formatUsdCurrency(netIncome)}
           </Text>
         </View>
 

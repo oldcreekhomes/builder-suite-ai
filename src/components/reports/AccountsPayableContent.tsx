@@ -15,6 +15,7 @@ import { LotSelector } from "@/components/budget/LotSelector";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
 import { pdf } from "@react-pdf/renderer";
+import { ReportHeaderControls } from "./ReportHeaderControls";
 import { AccountsPayablePdfDocument, APAgingBill } from "./pdf/AccountsPayablePdfDocument";
 import { useToast } from "@/hooks/use-toast";
 import { BillFilesCell } from "@/components/bills/BillFilesCell";
@@ -461,41 +462,20 @@ export function AccountsPayableContent({ projectId, onHeaderActionChange, asOfDa
   React.useEffect(() => {
     if (onHeaderActionChange && projectId) {
       onHeaderActionChange(
-        <div className="flex items-center gap-2">
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button variant="outline" className="w-auto justify-start text-left font-normal">
-                <CalendarIcon className="mr-2 h-4 w-4" />
-                As of {format(asOfDate, "PPP")}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="end">
-              <Calendar
-                 mode="single"
-                 selected={asOfDate}
-                 defaultMonth={asOfDate}
-                 onSelect={(date) => date && onAsOfDateChange(date)}
-                 initialFocus
-                className="pointer-events-auto"
-              />
-            </PopoverContent>
-          </Popover>
-          <Button 
-            onClick={handleExportPdf} 
-            variant="outline"
-            size="sm"
-            disabled={isExportingPdf || totalBillCount === 0}
-          >
-            <FileDown className="h-4 w-4 mr-2" />
-            {isExportingPdf ? 'Exporting...' : 'Export PDF'}
-          </Button>
+        <ReportHeaderControls
+          asOfDate={asOfDate}
+          onAsOfDateChange={onAsOfDateChange}
+          onExportPdf={handleExportPdf}
+          isExportingPdf={isExportingPdf}
+          exportDisabled={totalBillCount === 0}
+        >
           <LotSelector
             projectId={projectId}
             selectedLotId={selectedLotId}
             onSelectLot={setSelectedLotId}
             showTotal
           />
-        </div>
+        </ReportHeaderControls>
       );
       return () => onHeaderActionChange(null);
     }

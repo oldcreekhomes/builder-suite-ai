@@ -26,6 +26,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { pdf } from "@react-pdf/renderer";
+import { ReportHeaderControls } from "./ReportHeaderControls";
 import { JobCostsPdfDocument } from "./pdf/JobCostsPdfDocument";
 import { useToast } from "@/hooks/use-toast";
 
@@ -512,7 +513,13 @@ return parentRows;
   React.useEffect(() => {
     if (onHeaderActionChange && projectId) {
       onHeaderActionChange(
-        <div className="flex items-center gap-2">
+        <ReportHeaderControls
+          asOfDate={asOfDate}
+          onAsOfDateChange={onAsOfDateChange}
+          onExportPdf={handleExportPdf}
+          isExportingPdf={isExportingPdf}
+          exportDisabled={!jobCostsData || jobCostsData.length === 0}
+        >
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -544,39 +551,12 @@ return parentRows;
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button variant="outline" className="w-auto justify-start text-left font-normal">
-                <CalendarIcon className="mr-2 h-4 w-4" />
-                As of {format(asOfDate, "PPP")}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="end">
-              <Calendar
-                 mode="single"
-                 selected={asOfDate}
-                 defaultMonth={asOfDate}
-                 onSelect={(date) => date && onAsOfDateChange(date)}
-                 initialFocus
-                className="pointer-events-auto"
-              />
-            </PopoverContent>
-          </Popover>
-          <Button 
-            onClick={handleExportPdf} 
-            variant="outline"
-            size="sm"
-            disabled={isExportingPdf || !jobCostsData || jobCostsData.length === 0}
-          >
-            <FileDown className="h-4 w-4 mr-2" />
-            {isExportingPdf ? 'Exporting...' : 'Export PDF'}
-          </Button>
           <LotSelector
             projectId={projectId}
             selectedLotId={selectedLotId}
             onSelectLot={setSelectedLotId}
           />
-        </div>
+        </ReportHeaderControls>
       );
       return () => onHeaderActionChange(null);
     }

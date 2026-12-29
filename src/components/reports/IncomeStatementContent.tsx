@@ -7,12 +7,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AccountDetailDialog } from "@/components/accounting/AccountDetailDialog";
 import { format } from "date-fns";
-import { CalendarIcon, ChevronRight, ChevronDown } from "lucide-react";
-import { Calendar } from "@/components/ui/calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Button } from "@/components/ui/button";
+import { ChevronRight, ChevronDown } from "lucide-react";
 import { groupAccountsByParent } from "@/lib/accountHierarchy";
 import { useProjectAccountNames } from "@/hooks/useProjectAccountNames";
+import { useReportPdfExport } from "@/hooks/useReportPdfExport";
+import { ReportHeaderControls } from "./ReportHeaderControls";
+import { IncomeStatementPdfDocument } from "./pdf/IncomeStatementPdfDocument";
 
 interface AccountBalance {
   id: string;
@@ -43,6 +43,7 @@ export function IncomeStatementContent({ projectId, onHeaderActionChange, asOfDa
   const [selectedAccount, setSelectedAccount] = useState<AccountBalance | null>(null);
   const [expandedAccounts, setExpandedAccounts] = useState<Set<string>>(new Set());
   const { data: nameOverrides } = useProjectAccountNames(projectId);
+  const { exportPdf, isExportingPdf, isAddressLoading, projectAddress } = useReportPdfExport(projectId);
   
   const { data: incomeStatementData, isLoading, error } = useQuery({
     queryKey: ['income-statement', user?.id, projectId, asOfDate.toISOString().split('T')[0]],
@@ -186,6 +187,46 @@ export function IncomeStatementContent({ projectId, onHeaderActionChange, asOfDa
     }).format(amount);
   };
 
+  const handleExportPdf = () => {
+    if (!displayData) return;
+    const asOf = format(asOfDate, 'yyyy-MM-dd');
+    exportPdf(
+      <IncomeStatementPdfDocument
+        projectAddress={projectAddress}
+        asOfDate={asOf}
+        revenue={displayData.revenue}
+        expenses={displayData.expenses}
+        totalRevenue={displayData.totalRevenue}
+        totalExpenses={displayData.totalExpenses}
+        netIncome={displayData.netIncome}
+      />,
+      `Income_Statement_Report-${asOf}.pdf`,
+      'income statement'
+    );
+  };
+
+  const headerControls = (
+    <ReportHeaderControls
+      asOfDate={asOfDate}
+      onAsOfDateChange={onAsOfDateChange}
+      onExportPdf={handleExportPdf}
+      isExportingPdf={isExportingPdf}
+      exportDisabled={!displayData || !!error || isAddressLoading}
+    />
+  );
+
+  // Emit controls to header via bridge - MUST be before early returns
+  useEffect(() => {
+    if (onHeaderActionChange) {
+      onHeaderActionChange(headerControls);
+      return () => onHeaderActionChange(null);
+    }
+  }, [onHeaderActionChange, asOfDate, onAsOfDateChange, displayData, error, isExportingPdf, isAddressLoading, projectAddress]);
+
+  const toolbarInContent = !onHeaderActionChange ? (
+    <div className="flex items-center justify-end">{headerControls}</div>
+  ) : null;
+
   if (authLoading) {
     return (
       <div className="space-y-4">
@@ -284,56 +325,6 @@ export function IncomeStatementContent({ projectId, onHeaderActionChange, asOfDa
     }
     return elements;
   };
-
-  // Emit date picker to header via bridge
-  useEffect(() => {
-    if (onHeaderActionChange) {
-      onHeaderActionChange(
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button variant="outline" className="w-auto justify-start text-left font-normal">
-              <CalendarIcon className="mr-2 h-4 w-4" />
-              As of {format(asOfDate, "PPP")}
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-auto p-0" align="end">
-            <Calendar
-              mode="single"
-              selected={asOfDate}
-              defaultMonth={asOfDate}
-              onSelect={(date) => date && onAsOfDateChange(date)}
-              initialFocus
-              className="pointer-events-auto"
-            />
-          </PopoverContent>
-        </Popover>
-      );
-      return () => onHeaderActionChange(null);
-    }
-  }, [onHeaderActionChange, asOfDate, onAsOfDateChange]);
-
-  const toolbarInContent = !onHeaderActionChange ? (
-    <div className="flex items-center justify-end">
-      <Popover>
-        <PopoverTrigger asChild>
-          <Button variant="outline" className="w-auto justify-start text-left font-normal">
-            <CalendarIcon className="mr-2 h-4 w-4" />
-            As of {format(asOfDate, "PPP")}
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent className="w-auto p-0" align="end">
-          <Calendar
-            mode="single"
-            selected={asOfDate}
-            defaultMonth={asOfDate}
-            onSelect={(date) => date && onAsOfDateChange(date)}
-            initialFocus
-            className="pointer-events-auto"
-          />
-        </PopoverContent>
-      </Popover>
-    </div>
-  ) : null;
 
   return (
     <div className="space-y-4">
