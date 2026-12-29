@@ -17,6 +17,7 @@ import { VendorSearchInput } from "@/components/VendorSearchInput";
 import { format } from "date-fns";
 import { CalendarIcon, Plus, Trash2, ChevronLeft, ChevronRight, Search, Lock, Printer, Settings, Divide } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useProjectExcludedAccountIds } from "@/hooks/useProjectExcludedAccountIds";
 import { AccountSearchInput } from "@/components/AccountSearchInput";
 import { Badge } from "@/components/ui/badge";
 import { DeleteButton } from "@/components/ui/delete-button";
@@ -161,6 +162,7 @@ export function WriteChecksContent({ projectId, recurringTemplate, onClearTempla
     },
   });
 
+  const { data: excludedAccountIds } = useProjectExcludedAccountIds(projectId);
   const allAccounts = useMemo(
     () => ([...(accounts as any[]), ...((projectScopedAccounts as any[]) ?? [])]),
     [accounts, projectScopedAccounts]
@@ -482,13 +484,15 @@ export function WriteChecksContent({ projectId, recurringTemplate, onClearTempla
 
   const findAccountIdFromText = (text: string | undefined): string | undefined => {
     if (!text) return undefined;
+    // Accounts turned off for this job cannot be picked by typing them.
+    const selectableAccounts = allAccounts.filter(acc => !excludedAccountIds?.has(acc.id));
     const leading = extractLeadingCode(text);
     if (leading) {
-      const exact = allAccounts.find(acc => String(acc.code || "").toLowerCase() === leading.toLowerCase());
+      const exact = selectableAccounts.find(acc => String(acc.code || "").toLowerCase() === leading.toLowerCase());
       if (exact) return String(exact.id);
     }
     const q = normalize(text);
-    const matches = allAccounts.filter(acc =>
+    const matches = selectableAccounts.filter(acc =>
       String(acc.code || "").toLowerCase().includes(q) || String(acc.name || "").toLowerCase().includes(q)
     );
     return matches.length === 1 ? String(matches[0].id) : undefined;

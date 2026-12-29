@@ -1,6 +1,6 @@
 /**
  * Utility for grouping accounts into a parent/child hierarchy.
- * Accounts with parent_id = null are root accounts.
+ * Accounts with no parent, or whose parent is not in the list, are root accounts.
  * Children are grouped under their parent's id.
  */
 
@@ -25,9 +25,11 @@ export interface AccountHierarchy<T extends HierarchicalAccount> {
 export function groupAccountsByParent<T extends HierarchicalAccount>(accounts: T[]): AccountHierarchy<T> {
   const childrenMap: Record<string, T[]> = {};
   const roots: T[] = [];
+  const ids = new Set(accounts.map((a) => a.id));
 
   for (const account of accounts) {
-    if (account.parent_id) {
+    // A child whose parent is not listed (e.g. turned off for the job) must still show.
+    if (account.parent_id && ids.has(account.parent_id)) {
       if (!childrenMap[account.parent_id]) {
         childrenMap[account.parent_id] = [];
       }

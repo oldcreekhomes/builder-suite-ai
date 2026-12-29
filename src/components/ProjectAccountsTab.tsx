@@ -94,6 +94,7 @@ export function ProjectAccountsTab({ projectId }: ProjectAccountsTabProps) {
     toast({ title: "Account deleted" });
     queryClient.invalidateQueries({ queryKey: reconcilableAccountsKey(projectId) });
     queryClient.invalidateQueries({ queryKey: ['accounts-for-project-selection', projectId] });
+    queryClient.invalidateQueries({ queryKey: ['project-scoped-accounts', projectId] });
     queryClient.invalidateQueries({ queryKey: ['balance-sheet'] });
     queryClient.invalidateQueries({ queryKey: ['income-statement'] });
   };
@@ -308,7 +309,7 @@ export function ProjectAccountsTab({ projectId }: ProjectAccountsTabProps) {
 
   const renderAccountRow = (account: Account, depth: number) => {
     const isProjectScoped = !!account.project_id;
-    const isExcluded = !isProjectScoped && (exclusions?.has(account.id) ?? false);
+    const isExcluded = exclusions?.has(account.id) ?? false;
     const isBank = account.subtype === 'bank';
     const isDefaultBank = isBank && projectDefaultBankId === account.id;
     const isDepositControlRow = account.type === 'asset' && account.code === '1020' && account.name.toLowerCase() === 'deposits';
@@ -321,77 +322,67 @@ export function ProjectAccountsTab({ projectId }: ProjectAccountsTabProps) {
         className="flex items-center gap-3 py-1.5 px-2 hover:bg-muted/50 rounded text-sm"
         style={{ paddingLeft: `${(depth + 1) * 16}px` }}
       >
-        {isProjectScoped ? (
-          <Checkbox
-            checked={true}
-            onCheckedChange={(checked) => {
-              if (!checked) {
-                setDeleteTarget(account);
-              }
-            }}
-          />
-        ) : (
-          <Checkbox
-            checked={!isExcluded}
-            onCheckedChange={async (checked) => {
-              const wantExclude = !checked;
-              if (wantExclude) {
-                // Match the live-ledger reversal rules used by the Balance Sheet.
-                const buildBalanceQuery = () => supabase
-                  .from('journal_entry_lines')
-                  .select(`
-                    debit,
-                    credit,
-                    journal_entries!inner(reversed_at, reversed_by_id)
-                  `)
-                  .eq('account_id', account.id)
-                  .eq('project_id', projectId)
-                  .eq('journal_entries.is_reversal', false)
-                  .is('journal_entries.reversed_by_id', null)
-                  .is('journal_entries.reversed_at', null);
+        <Checkbox
+          aria-label={`Use ${account.code} - ${displayName} on this project`}
+          checked={!isExcluded}
+          onCheckedChange={async (checked) => {
+            const wantExclude = !checked;
+            if (wantExclude) {
+              // Match the live-ledger reversal rules used by the Balance Sheet.
+              const buildBalanceQuery = () => supabase
+                .from('journal_entry_lines')
+                .select(`
+                  debit,
+                  credit,
+                  journal_entries!inner(reversed_at, reversed_by_id)
+                `)
+                .eq('account_id', account.id)
+                .eq('project_id', projectId)
+                .eq('journal_entries.is_reversal', false)
+                .is('journal_entries.reversed_by_id', null)
+                .is('journal_entries.reversed_at', null);
 
-                let data;
-                try {
-                  data = await fetchAllRows(buildBalanceQuery);
-                } catch (error) {
-                  const message = error instanceof Error ? error.message : 'Unknown error';
-                  toast({
-                    title: "Error",
-                    description: `Failed to verify account balance: ${message}`,
-                    variant: "destructive",
-                  });
-                  return;
-                }
-                const balanceCents = (data ?? []).reduce(
-                  (sum, line: any) => sum
-                    + Math.round(Number(line.debit || 0) * 100)
-                    - Math.round(Number(line.credit || 0) * 100),
-                  0
-                );
-                if (balanceCents !== 0) {
-                  const balance = balanceCents / 100;
-                  const formatted = new Intl.NumberFormat('en-US', {
-                    style: 'currency',
-                    currency: 'USD',
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  }).format(balance);
-                  toast({
-                    title: "Cannot disable account",
-                    description: `${account.code} ${account.name} has a project balance of ${formatted}. Clear or reassign the activity before disabling.`,
-                    variant: "destructive",
-                  });
-                  return;
-                }
+              let data;
+              try {
+                data = await fetchAllRows(buildBalanceQuery);
+              } catch (error) {
+                const message = error instanceof Error ? error.message : 'Unknown error';
+                toast({
+                  title: "Error",
+                  description: `Failed to verify account balance: ${message}`,
+                  variant: "destructive",
+                });
+                return;
               }
-              toggleMutation.mutate({
-                accountId: account.id,
-                exclude: wantExclude,
-              });
-            }}
-            disabled={toggleMutation.isPending}
-          />
-        )}
+              const balanceCents = (data ?? []).reduce(
+                (sum, line: any) => sum
+                  + Math.round(Number(line.debit || 0) * 100)
+                  - Math.round(Number(line.credit || 0) * 100),
+                0
+              );
+              if (balanceCents !== 0) {
+                const balance = balanceCents / 100;
+                const formatted = new Intl.NumberFormat('en-US', {
+                  style: 'currency',
+                  currency: 'USD',
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                }).format(balance);
+                toast({
+                  title: "Cannot disable account",
+                  description: `${account.code} ${account.name} has a project balance of ${formatted}. Clear or reassign the activity before disabling.`,
+                  variant: "destructive",
+                });
+                return;
+              }
+            }
+            toggleMutation.mutate({
+              accountId: account.id,
+              exclude: wantExclude,
+            });
+          }}
+          disabled={toggleMutation.isPending}
+        />
         <div className="flex items-center gap-1 min-w-0 flex-1">
           {depth > 0 && <span className="text-muted-foreground mr-1">↳</span>}
           <span className="shrink-0">{account.code} -</span>
@@ -411,6 +402,19 @@ export function ProjectAccountsTab({ projectId }: ProjectAccountsTabProps) {
             <Badge variant="secondary" className="ml-2 shrink-0 text-[10px] font-normal">
               Project only
             </Badge>
+          )}
+          {isProjectScoped && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
+              aria-label={`Delete ${account.code} - ${displayName}`}
+              title="Delete permanently"
+              onClick={() => setDeleteTarget(account)}
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
           )}
         </div>
 
@@ -479,7 +483,7 @@ export function ProjectAccountsTab({ projectId }: ProjectAccountsTabProps) {
     <div className="space-y-2 py-2 max-h-[60vh] overflow-y-auto">
       <div className="flex items-start justify-between gap-3 mb-3">
         <p className="text-sm text-muted-foreground">
-          Uncheck accounts that are not applicable to this project. Excluded accounts won't appear on the Balance Sheet or Income Statement.
+          Uncheck an account to make it inactive on this project. Inactive accounts are hidden from the project's reports and account lists until you check them again.
         </p>
         <Button size="sm" variant="outline" onClick={() => setAddOpen(true)} className="shrink-0">
           <Plus className="h-4 w-4 mr-1" />

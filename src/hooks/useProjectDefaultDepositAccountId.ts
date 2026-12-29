@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useProjectExcludedAccountIds } from "./useProjectExcludedAccountIds";
 import { useProjectDefaultBankAccountId } from "./useProjectDefaultBankAccountId";
 
 /**
@@ -13,6 +14,8 @@ export function useProjectDefaultDepositAccountId(
   projectId?: string | null,
 ): string | null {
   const fallbackBank = useProjectDefaultBankAccountId(projectId);
+
+  const { data: excludedIds, isPending: exclusionsPending } = useProjectExcludedAccountIds(projectId);
 
   const { data: depositDefault, isPending } = useQuery({
     queryKey: ["project-default-deposit-account", projectId],
@@ -28,6 +31,7 @@ export function useProjectDefaultDepositAccountId(
     },
   });
 
-  if (projectId && isPending) return null;
+  if (projectId && (isPending || exclusionsPending)) return null;
+  if (depositDefault && excludedIds?.has(depositDefault)) return fallbackBank ?? null;
   return (depositDefault ?? fallbackBank) ?? null;
 }

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useProjectExcludedAccountIds } from "./useProjectExcludedAccountIds";
 import { useDefaultBankAccountId } from "./useDefaultBankAccountId";
 
 /**
@@ -29,23 +30,12 @@ export function useProjectDefaultBankAccountId(projectId?: string | null): strin
   });
 
   // Accounts unchecked for this project must never be auto-selected.
-  const { data: excludedIds, isPending: exclusionsPending } = useQuery({
-    queryKey: ["project-account-exclusions-ids", projectId],
-    enabled: !!projectId,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("project_account_exclusions" as any)
-        .select("account_id")
-        .eq("project_id", projectId as string);
-      if (error) throw error;
-      return ((data as any[]) ?? []).map((r) => r.account_id as string);
-    },
-  });
+  const { data: excludedIds, isPending: exclusionsPending } = useProjectExcludedAccountIds(projectId);
 
   if (!projectId) return globalDefault ?? null;
   // Wait for the project settings so the company default never fills the box first.
   if (projectPending || exclusionsPending) return null;
-  if (projectDefault) return projectDefault;
-  if (globalDefault && !(excludedIds ?? []).includes(globalDefault)) return globalDefault;
+  if (projectDefault && !excludedIds?.has(projectDefault)) return projectDefault;
+  if (globalDefault && !excludedIds?.has(globalDefault)) return globalDefault;
   return null;
 }
