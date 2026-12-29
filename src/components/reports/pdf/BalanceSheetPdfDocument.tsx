@@ -1,5 +1,8 @@
 import React from 'react';
 import { Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer';
+import { flattenAccountHierarchy } from '@/lib/accountHierarchy';
+import { formatUsdCurrency } from '@/lib/currency';
+import { compareCostCodes } from '@/lib/costCodeSort';
 
 const styles = StyleSheet.create({
   page: {
@@ -53,12 +56,18 @@ const styles = StyleSheet.create({
     paddingBottom: 4,
   },
   accountCode: {
-    width: '15%',
+    width: '18%',
     fontSize: 9,
   },
   accountName: {
-    width: '60%',
+    width: '57%',
     fontSize: 9,
+  },
+  parentText: {
+    fontWeight: 'bold',
+  },
+  subaccountCode: {
+    paddingLeft: 6,
   },
   amount: {
     width: '25%',
@@ -136,6 +145,8 @@ interface AccountBalance {
   id: string;
   code: string;
   name: string;
+  type: string;
+  parent_id?: string | null;
   balance: number;
 }
 
@@ -166,19 +177,39 @@ export const BalanceSheetPdfDocument: React.FC<BalanceSheetPdfDocumentProps> = (
   totalLiabilities,
   totalEquity,
 }) => {
-  const formatCurrency = (value: number | null | undefined): string => {
-    if (value === null || value === undefined) return '-';
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(value);
-  };
-
   const formatAsOfDate = (dateString: string): string => {
     const [year, month, day] = dateString.split('-');
     return `${month}-${day}-${year}`;
+  };
+
+  const renderAccountRows = (accounts: AccountBalance[]) => {
+    const sortedAccounts = accounts.slice().sort(compareCostCodes);
+    const parentIds = new Set(
+      sortedAccounts.map((account) => account.parent_id).filter((id): id is string => Boolean(id))
+    );
+
+    return flattenAccountHierarchy(sortedAccounts).map((account) => {
+      const isParent = parentIds.has(account.id);
+      const isSubaccount = account._depth > 0;
+
+      return (
+        <View key={account.id} style={styles.tableRow}>
+          <Text style={[
+            styles.accountCode,
+            isSubaccount ? styles.subaccountCode : undefined,
+            isParent ? styles.parentText : undefined,
+          ]}>
+            {account.code}
+          </Text>
+          <Text style={[styles.accountName, isParent ? styles.parentText : undefined]}>
+            {account.name}
+          </Text>
+          <Text style={[styles.amount, isParent ? styles.parentText : undefined]}>
+            {formatUsdCurrency(account.balance)}
+          </Text>
+        </View>
+      );
+    });
   };
 
   return (
@@ -202,13 +233,7 @@ export const BalanceSheetPdfDocument: React.FC<BalanceSheetPdfDocumentProps> = (
                   Current Assets
                 </Text>
                 <View style={styles.table}>
-                  {assets.current.map((account) => (
-                    <View key={account.id} style={styles.tableRow}>
-                      <Text style={styles.accountCode}>{account.code}</Text>
-                      <Text style={styles.accountName}>{account.name}</Text>
-                      <Text style={styles.amount}>{formatCurrency(account.balance)}</Text>
-                    </View>
-                  ))}
+                  {renderAccountRows(assets.current)}
                 </View>
               </View>
             )}
@@ -220,13 +245,7 @@ export const BalanceSheetPdfDocument: React.FC<BalanceSheetPdfDocumentProps> = (
                   Fixed Assets
                 </Text>
                 <View style={styles.table}>
-                  {assets.fixed.map((account) => (
-                    <View key={account.id} style={styles.tableRow}>
-                      <Text style={styles.accountCode}>{account.code}</Text>
-                      <Text style={styles.accountName}>{account.name}</Text>
-                      <Text style={styles.amount}>{formatCurrency(account.balance)}</Text>
-                    </View>
-                  ))}
+                  {renderAccountRows(assets.fixed)}
                 </View>
               </View>
             )}
@@ -235,7 +254,7 @@ export const BalanceSheetPdfDocument: React.FC<BalanceSheetPdfDocumentProps> = (
             <View style={styles.subtotalRow}>
               <Text style={{ width: '75%', fontSize: 10 }}>Total Assets</Text>
               <Text style={{ width: '25%', textAlign: 'right', fontSize: 10 }}>
-                {formatCurrency(totalAssets)}
+                {formatUsdCurrency(totalAssets)}
               </Text>
             </View>
           </View>
@@ -251,13 +270,7 @@ export const BalanceSheetPdfDocument: React.FC<BalanceSheetPdfDocumentProps> = (
                   Current Liabilities
                 </Text>
                 <View style={styles.table}>
-                  {liabilities.current.map((account) => (
-                    <View key={account.id} style={styles.tableRow}>
-                      <Text style={styles.accountCode}>{account.code}</Text>
-                      <Text style={styles.accountName}>{account.name}</Text>
-                      <Text style={styles.amount}>{formatCurrency(account.balance)}</Text>
-                    </View>
-                  ))}
+                  {renderAccountRows(liabilities.current)}
                 </View>
               </View>
             )}
@@ -269,13 +282,7 @@ export const BalanceSheetPdfDocument: React.FC<BalanceSheetPdfDocumentProps> = (
                   Long-term Liabilities
                 </Text>
                 <View style={styles.table}>
-                  {liabilities.longTerm.map((account) => (
-                    <View key={account.id} style={styles.tableRow}>
-                      <Text style={styles.accountCode}>{account.code}</Text>
-                      <Text style={styles.accountName}>{account.name}</Text>
-                      <Text style={styles.amount}>{formatCurrency(account.balance)}</Text>
-                    </View>
-                  ))}
+                  {renderAccountRows(liabilities.longTerm)}
                 </View>
               </View>
             )}
@@ -284,7 +291,7 @@ export const BalanceSheetPdfDocument: React.FC<BalanceSheetPdfDocumentProps> = (
             <View style={styles.subtotalRow}>
               <Text style={{ width: '75%', fontSize: 10 }}>Total Liabilities</Text>
               <Text style={{ width: '25%', textAlign: 'right', fontSize: 10 }}>
-                {formatCurrency(totalLiabilities)}
+                {formatUsdCurrency(totalLiabilities)}
               </Text>
             </View>
 
@@ -295,13 +302,7 @@ export const BalanceSheetPdfDocument: React.FC<BalanceSheetPdfDocumentProps> = (
                   Equity
                 </Text>
                 <View style={styles.table}>
-                  {equity.map((account) => (
-                    <View key={account.id} style={styles.tableRow}>
-                      <Text style={styles.accountCode}>{account.code}</Text>
-                      <Text style={styles.accountName}>{account.name}</Text>
-                      <Text style={styles.amount}>{formatCurrency(account.balance)}</Text>
-                    </View>
-                  ))}
+                  {renderAccountRows(equity)}
                 </View>
               </View>
             )}
@@ -310,7 +311,7 @@ export const BalanceSheetPdfDocument: React.FC<BalanceSheetPdfDocumentProps> = (
             <View style={styles.subtotalRow}>
               <Text style={{ width: '75%', fontSize: 10 }}>Total Equity</Text>
               <Text style={{ width: '25%', textAlign: 'right', fontSize: 10 }}>
-                {formatCurrency(totalEquity)}
+                {formatUsdCurrency(totalEquity)}
               </Text>
             </View>
 
@@ -318,7 +319,7 @@ export const BalanceSheetPdfDocument: React.FC<BalanceSheetPdfDocumentProps> = (
             <View style={styles.totalRow}>
               <Text style={{ width: '75%' }}>Total Liabilities & Equity</Text>
               <Text style={{ width: '25%', textAlign: 'right' }}>
-                {formatCurrency(totalLiabilities + totalEquity)}
+                {formatUsdCurrency(totalLiabilities + totalEquity)}
               </Text>
             </View>
           </View>

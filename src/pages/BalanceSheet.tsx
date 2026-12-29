@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AccountDetailDialog } from "@/components/accounting/AccountDetailDialog";
 import { useProjectAccountNames } from "@/hooks/useProjectAccountNames";
 import { fetchAllRows } from "@/lib/supabasePaginate";
+import { compareCostCodes } from "@/lib/costCodeSort";
 
 interface AccountBalance {
   id: string;
@@ -184,6 +185,12 @@ export default function BalanceSheet() {
           balance: netIncome
         });
       }
+
+      assets.current.sort(compareCostCodes);
+      assets.fixed.sort(compareCostCodes);
+      liabilities.current.sort(compareCostCodes);
+      liabilities.longTerm.sort(compareCostCodes);
+      equity.sort(compareCostCodes);
 
       const totalAssets = [...assets.current, ...assets.fixed].reduce((sum, acc) => sum + acc.balance, 0);
       const totalLiabilities = [...liabilities.current, ...liabilities.longTerm].reduce((sum, acc) => sum + acc.balance, 0);

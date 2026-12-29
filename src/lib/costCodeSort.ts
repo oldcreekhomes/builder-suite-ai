@@ -45,6 +45,17 @@ export const compareCostCodeStrings = (a: string, b: string): number => {
 
   const aParts = A.split(".");
   const bParts = B.split(".");
+
+  // A parent code must precede its dotted subaccounts (1015 before 1015.1).
+  // The segment comparison alone treats the parent's missing segment as larger.
+  if (aParts.length !== bParts.length) {
+    const shorter = aParts.length < bParts.length ? aParts : bParts;
+    const longer = aParts.length < bParts.length ? bParts : aParts;
+    if (shorter.every((segment, index) => segment === longer[index])) {
+      return aParts.length - bParts.length;
+    }
+  }
+
   const max = Math.max(aParts.length, bParts.length);
 
   for (let i = 0; i < max; i++) {

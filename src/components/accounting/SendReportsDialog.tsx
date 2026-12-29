@@ -170,7 +170,7 @@ export function SendReportsDialog({ projectId, open, onOpenChange }: SendReports
         const [{ data: accounts, error: accountsError }, { data: exclusions }] = await Promise.all([
           supabase
             .from('accounts')
-            .select('id, code, name, type, is_active')
+            .select('id, code, name, type, is_active, parent_id')
             .or(projectId ? `project_id.is.null,project_id.eq.${projectId}` : 'project_id.is.null'),
           projectId
             ? supabase
@@ -256,6 +256,8 @@ export function SendReportsDialog({ projectId, open, onOpenChange }: SendReports
                 id: account.id,
                 code: account.code,
                 name: overrideNames.get(account.id) ?? account.name,
+                type: account.type,
+                parent_id: account.parent_id,
                 balance: rawBalance,
               });
               break;
@@ -264,6 +266,8 @@ export function SendReportsDialog({ projectId, open, onOpenChange }: SendReports
                 id: account.id,
                 code: account.code,
                 name: overrideNames.get(account.id) ?? account.name,
+                type: account.type,
+                parent_id: account.parent_id,
                 balance: -rawBalance,
               });
               break;
@@ -272,6 +276,8 @@ export function SendReportsDialog({ projectId, open, onOpenChange }: SendReports
                 id: account.id,
                 code: account.code,
                 name: overrideNames.get(account.id) ?? account.name,
+                type: account.type,
+                parent_id: account.parent_id,
                 balance: -rawBalance,
               });
               break;
