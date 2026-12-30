@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { useProject } from "@/hooks/useProject";
 import { useAccounts } from "@/hooks/useAccounts";
 import { useProjectDefaultDepositAccountId } from "@/hooks/useProjectDefaultDepositAccountId";
+import { useProjectExcludedAccountIds } from "@/hooks/useProjectExcludedAccountIds";
 import { useProjectAccountNames, resolveAccountName } from "@/hooks/useProjectAccountNames";
 import { useDeposits, DepositData, DepositLineData } from "@/hooks/useDeposits";
 import { useProjectCheckSettings } from "@/hooks/useProjectCheckSettings";
@@ -70,6 +71,8 @@ export function MakeDepositsContent({ projectId, activeTab: parentActiveTab }: M
   const [isViewingMode, setIsViewingMode] = useState(false);
   const [currentDepositId, setCurrentDepositId] = useState<string | null>(null);
   const hasInitiallyLoaded = useRef(false);
+  // Identifies the deposit on screen, so a slow bank lookup can't label a different one.
+  const shownDepositIdRef = useRef<string | null>(null);
   
   // Attachments state
   const [attachments, setAttachments] = useState<DepositAttachment[]>([]);
@@ -94,7 +97,27 @@ export function MakeDepositsContent({ projectId, activeTab: parentActiveTab }: M
   ]);
 
   const { data: project } = useProject(projectId || "");
-  const { accounts } = useAccounts();
+  const { accounts: globalAccounts } = useAccounts();
+  // useAccounts() only returns company-wide accounts; job-only banks come from here.
+  const { data: projectScopedAccounts } = useQuery({
+    queryKey: ['project-scoped-accounts', projectId],
+    enabled: !!projectId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('accounts')
+        .select('id, code, name, type, parent_id, subtype, project_id, is_active')
+        .eq('is_active', true)
+        .eq('project_id', projectId!)
+        .order('code');
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const accounts = useMemo(
+    () => ([...(globalAccounts as any[]), ...((projectScopedAccounts as any[]) ?? [])]),
+    [globalAccounts, projectScopedAccounts]
+  );
+  const { data: excludedAccountIds } = useProjectExcludedAccountIds(projectId);
   const defaultBankAccountId = useProjectDefaultDepositAccountId(projectId);
   const { data: accountNameOverrides } = useProjectAccountNames(projectId);
   const labelForAccount = (acct: { id: string; code: string; name: string }) =>
@@ -107,6 +130,13 @@ export function MakeDepositsContent({ projectId, activeTab: parentActiveTab }: M
       if (acct) {
         setBankAccountId(acct.id);
         setBankAccount(labelForAccount(acct));
+        // The auto-filled default is not a user edit, so it must not trigger "Unsaved Changes"
+        if (initialFormStateRef.current) {
+          initialFormStateRef.current = JSON.stringify({
+            ...JSON.parse(initialFormStateRef.current),
+            bankAccountId: acct.id,
+          });
+        }
       }
     }
   }, [isViewingMode, bankAccountId, defaultBankAccountId, accounts, accountNameOverrides]);
@@ -135,6 +165,9 @@ export function MakeDepositsContent({ projectId, activeTab: parentActiveTab }: M
     });
   }, [depositDate, depositSourceId, bankAccountId, checkNumber, revenueRows, otherRows]);
 
+  const latestSnapshotRef = useRef(getFormStateSnapshot);
+  latestSnapshotRef.current = getFormStateSnapshot;
+
   const hasFormChanges = useCallback(() => {
     if (!initialFormStateRef.current) return false;
     const currentState = getFormStateSnapshot();
@@ -144,7 +177,7 @@ export function MakeDepositsContent({ projectId, activeTab: parentActiveTab }: M
   // Update initial state when loading a deposit or creating new
   useEffect(() => {
     const timer = setTimeout(() => {
-      initialFormStateRef.current = getFormStateSnapshot();
+      initialFormStateRef.current = latestSnapshotRef.current();
     }, 100);
     return () => clearTimeout(timer);
   }, [currentDepositId, isViewingMode]);
@@ -256,15 +289,24 @@ export function MakeDepositsContent({ projectId, activeTab: parentActiveTab }: M
   }, [parentActiveTab]);
 
   const loadDepositData = async (deposit: any) => {
+    shownDepositIdRef.current = deposit.id;
     setCurrentDepositId(deposit.id);
     setIsViewingMode(true);
     setDepositDate(toDateLocal(deposit.deposit_date));
     setCheckNumber(deposit.check_number || "");
     
+    // Always replace the previous deposit's bank, even when this one isn't in the loaded list
     const bankAcct = accounts.find(a => a.id === deposit.bank_account_id);
-    if (bankAcct) {
-      setBankAccountId(bankAcct.id);
-      setBankAccount(labelForAccount(bankAcct));
+    setBankAccountId(deposit.bank_account_id || "");
+    setBankAccount(bankAcct ? labelForAccount(bankAcct) : "");
+    if (!bankAcct && deposit.bank_account_id) {
+      const { data: savedBank } = await supabase
+        .from('accounts')
+        .select('id, code, name')
+        .eq('id', deposit.bank_account_id)
+        .maybeSingle();
+      if (shownDepositIdRef.current !== deposit.id) return;
+      if (savedBank) setBankAccount(labelForAccount(savedBank));
     }
 
     // Fetch company name if exists (using company_id now)
@@ -431,6 +473,7 @@ export function MakeDepositsContent({ projectId, activeTab: parentActiveTab }: M
     hasInitiallyLoaded.current = true;
     setCurrentEntryIndex(-1);
     setIsViewingMode(false);
+    shownDepositIdRef.current = null;
     setCurrentDepositId(null);
     setDepositDate(new Date());
     setDepositSourceId("");
@@ -662,16 +705,17 @@ export function MakeDepositsContent({ projectId, activeTab: parentActiveTab }: M
 
   const findAccountIdFromText = (text: string | undefined): string | undefined => {
     if (!text) return undefined;
+    const selectableAccounts = accounts.filter(acc => !excludedAccountIds?.has(acc.id));
     const displayNameOf = (acc: any) =>
       (accountNameOverrides?.get(acc.id) ?? acc.name ?? "") as string;
     const leading = extractLeadingCode(text);
     if (leading) {
-      const exact = (accounts as any[]).find(acc => String(acc.code || "").toLowerCase() === leading.toLowerCase());
+      const exact = selectableAccounts.find(acc => String(acc.code || "").toLowerCase() === leading.toLowerCase());
       if (exact) return String(exact.id);
     }
     const q = normalize(text);
     // Try exact match against "code - displayName", "code - baseName", or display/base name
-    const exactFull = (accounts as any[]).find(acc => {
+    const exactFull = selectableAccounts.find(acc => {
       const code = String(acc.code || "");
       const disp = displayNameOf(acc);
       const base = String(acc.name || "");
@@ -683,7 +727,7 @@ export function MakeDepositsContent({ projectId, activeTab: parentActiveTab }: M
       );
     });
     if (exactFull) return String(exactFull.id);
-    const matches = (accounts as any[]).filter(acc =>
+    const matches = selectableAccounts.filter(acc =>
       String(acc.code || "").toLowerCase().includes(q) ||
       String(acc.name || "").toLowerCase().includes(q) ||
       displayNameOf(acc).toLowerCase().includes(q)
@@ -887,7 +931,7 @@ export function MakeDepositsContent({ projectId, activeTab: parentActiveTab }: M
     } finally {
       setIsSaving(false);
     }
-  }, [isSaving, depositSourceName, bankAccountId, bankAccount, revenueRows, otherRows, projectId, depositDate, depositSourceId, checkNumber, companyName, companyAddress, companyCityState, bankName, routingNumber, accountNumber, currentDepositId, isViewingMode, attachments, createDeposit, updateDepositFull, navigate, createNewDeposit]);
+  }, [isSaving, depositSourceName, bankAccountId, bankAccount, revenueRows, otherRows, projectId, depositDate, depositSourceId, checkNumber, companyName, companyAddress, companyCityState, bankName, routingNumber, accountNumber, currentDepositId, isViewingMode, attachments, createDeposit, updateDepositFull, navigate, createNewDeposit, accounts, excludedAccountIds]);
 
   return (
     <TooltipProvider>

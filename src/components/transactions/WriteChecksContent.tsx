@@ -126,6 +126,9 @@ export function WriteChecksContent({ projectId, recurringTemplate, onClearTempla
     });
   }, [checkDate, payTo, checkNumber, bankAccountId, jobCostRows, expenseRows]);
 
+  const latestSnapshotRef = useRef(getFormStateSnapshot);
+  latestSnapshotRef.current = getFormStateSnapshot;
+
   const hasFormChanges = useCallback(() => {
     // If we're in viewing mode and haven't made changes, no unsaved changes
     if (!initialFormStateRef.current) return false;
@@ -137,7 +140,7 @@ export function WriteChecksContent({ projectId, recurringTemplate, onClearTempla
   useEffect(() => {
     // Small delay to let state settle
     const timer = setTimeout(() => {
-      initialFormStateRef.current = getFormStateSnapshot();
+      initialFormStateRef.current = latestSnapshotRef.current();
     }, 100);
     return () => clearTimeout(timer);
   }, [currentCheckId, isViewingMode]);
@@ -175,13 +178,20 @@ export function WriteChecksContent({ projectId, recurringTemplate, onClearTempla
   // Auto-fill the default bank account when starting a new check
   useEffect(() => {
     if (!isViewingMode && !bankAccountId && defaultBankAccountId) {
-      const acct = accounts.find((a: any) => a.id === defaultBankAccountId);
+      const acct = allAccounts.find((a: any) => a.id === defaultBankAccountId);
       if (acct) {
         setBankAccountId(acct.id);
         setBankAccount(labelForAccount(acct));
+        // The auto-filled default is not a user edit, so it must not trigger "Unsaved Changes"
+        if (initialFormStateRef.current) {
+          initialFormStateRef.current = JSON.stringify({
+            ...JSON.parse(initialFormStateRef.current),
+            bankAccountId: acct.id,
+          });
+        }
       }
     }
-  }, [isViewingMode, bankAccountId, defaultBankAccountId, accounts, accountNameOverrides]);
+  }, [isViewingMode, bankAccountId, defaultBankAccountId, allAccounts, accountNameOverrides]);
   const { checks = [], isLoading: checksLoading, createCheck, updateCheck, deleteCheck } = useChecks();
   const { costCodes } = useCostCodeSearch();
   const { lots } = useLots(projectId);
