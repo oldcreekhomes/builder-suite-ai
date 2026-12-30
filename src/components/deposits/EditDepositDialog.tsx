@@ -168,6 +168,28 @@ export function EditDepositDialog({ open, onOpenChange, depositId }: EditDeposit
     })));
   }, [depositData, costCodes]);
 
+  useEffect(() => {
+    if (!accountOverrides || !depositData) return;
+    const bankAcct = depositData.savedAccounts.get(depositData.bank_account_id);
+    if (bankAcct) {
+      const nextBank = `${bankAcct.code} - ${displayAccountName(bankAcct)}`;
+      setBankAccount(prev => (prev && prev !== nextBank ? nextBank : prev));
+    }
+    setOtherRows(rows => {
+      let changed = false;
+      const updated = rows.map(r => {
+        if (!r.accountId || !r.account) return r;
+        const acct = depositData.savedAccounts.get(r.accountId);
+        if (!acct) return r;
+        const next = `${acct.code} - ${displayAccountName(acct)}`;
+        if (r.account === next) return r;
+        changed = true;
+        return { ...r, account: next };
+      });
+      return changed ? updated : rows;
+    });
+  }, [accountOverrides, depositData]);
+
   const calculateTotal = () => {
     const revenueTotal = revenueRows.reduce((sum, row) => sum + ((parseFloat(row.quantity || "0") || 0) * (parseFloat(row.amount || "0") || 0)), 0);
     const otherTotal = otherRows.reduce((sum, row) => sum + ((parseFloat(row.quantity || "0") || 0) * (parseFloat(row.amount || "0") || 0)), 0);
@@ -363,7 +385,7 @@ export function EditDepositDialog({ open, onOpenChange, depositId }: EditDeposit
                     value={row.account}
                     onChange={(val) => updateRow(type, row.id, 'account', val)}
                     onAccountSelect={(acc) => {
-                      updateRow(type, row.id, 'account', `${acc.code} - ${acc.name}`);
+                      updateRow(type, row.id, 'account', `${acc.code} - ${displayAccountName(acc)}`);
                       updateRow(type, row.id, 'accountId', acc.id);
                     }}
                     placeholder="Search accounts..."

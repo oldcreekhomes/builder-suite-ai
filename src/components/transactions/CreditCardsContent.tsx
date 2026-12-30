@@ -93,6 +93,30 @@ export function CreditCardsContent({ projectId, recurringTemplate, onClearTempla
   const [transactionDate, setTransactionDate] = useState<Date>(new Date());
   const [creditCardAccount, setCreditCardAccount] = useState('');
   const [creditCardAccountId, setCreditCardAccountId] = useState('');
+
+  useEffect(() => {
+    if (!accountNameOverrides) return;
+    if (creditCardAccountId) {
+      const acct = accounts.find((a: any) => a.id === creditCardAccountId);
+      if (acct) {
+        const next = labelForAccount(acct);
+        setCreditCardAccount(prev => (prev && prev !== next ? next : prev));
+      }
+    }
+    setExpenseRows(rows => {
+      let changed = false;
+      const updated = rows.map(r => {
+        if (!r.accountId || !r.account) return r;
+        const acct = accounts.find((a: any) => a.id === r.accountId);
+        if (!acct) return r;
+        const next = labelForAccount(acct);
+        if (r.account === next) return r;
+        changed = true;
+        return { ...r, account: next };
+      });
+      return changed ? updated : rows;
+    });
+  }, [accountNameOverrides, accounts, creditCardAccountId]);
   const [vendor, setVendor] = useState('');
   const [referenceNumber, setReferenceNumber] = useState('');
   const [vendorId, setVendorId] = useState('');
@@ -825,7 +849,7 @@ export function CreditCardsContent({ projectId, recurringTemplate, onClearTempla
                   }}
                   onAccountSelect={(account) => {
                     if (!isTransactionLocked) {
-                      setCreditCardAccount(`${account.code} - ${account.name}`);
+                      setCreditCardAccount(labelForAccount(account));
                       setCreditCardAccountId(account.id);
                     }
                   }}
@@ -913,7 +937,7 @@ export function CreditCardsContent({ projectId, recurringTemplate, onClearTempla
                           onAccountSelect={(account) => {
                             updateExpenseRow(row.id, {
                               accountId: account.id,
-                              account: `${account.code} - ${account.name}`
+                              account: labelForAccount(account)
                             });
                           }}
                           placeholder="Select account..."

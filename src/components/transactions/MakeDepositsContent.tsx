@@ -140,6 +140,30 @@ export function MakeDepositsContent({ projectId, activeTab: parentActiveTab }: M
       }
     }
   }, [isViewingMode, bankAccountId, defaultBankAccountId, accounts, accountNameOverrides]);
+
+  useEffect(() => {
+    if (!accountNameOverrides) return;
+    if (bankAccountId) {
+      const acct = accounts.find((a: any) => a.id === bankAccountId);
+      if (acct) {
+        const next = labelForAccount(acct);
+        setBankAccount(prev => (prev && prev !== next ? next : prev));
+      }
+    }
+    setOtherRows(rows => {
+      let changed = false;
+      const updated = rows.map(r => {
+        if (!r.accountId || !r.account) return r;
+        const acct = accounts.find((a: any) => a.id === r.accountId);
+        if (!acct) return r;
+        const next = labelForAccount(acct);
+        if (r.account === next) return r;
+        changed = true;
+        return { ...r, account: next };
+      });
+      return changed ? updated : rows;
+    });
+  }, [accountNameOverrides, accounts, bankAccountId]);
   const { createDeposit, deleteDeposit, updateDepositFull } = useDeposits();
   
   // Submit lock to prevent duplicate saves
@@ -1151,7 +1175,7 @@ export function MakeDepositsContent({ projectId, activeTab: parentActiveTab }: M
                         }}
                         onAccountSelect={(account) => {
                           updateOtherRow(row.id, "accountId", account.id);
-                          updateOtherRow(row.id, "account", `${account.code} - ${account.name}`);
+                          updateOtherRow(row.id, "account", labelForAccount(account));
                         }}
                         placeholder="Select account..."
                         projectId={projectId}

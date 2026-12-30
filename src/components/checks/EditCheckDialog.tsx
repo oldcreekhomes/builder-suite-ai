@@ -81,10 +81,10 @@ export function EditCheckDialog({ open, onOpenChange, checkId }: EditCheckDialog
   });
 
   const { data: accountOverrides } = useProjectAccountNames(checkData?.project_id);
+  const labelForAccount = (acc: { id: string; code: string; name: string }) =>
+    `${acc.code} - ${resolveAccountName(acc, accountOverrides ?? null)}`;
   const savedBank = checkData?.savedAccounts.get(checkData.bank_account_id);
-  const bankAccount = savedBank
-    ? `${savedBank.code} - ${resolveAccountName(savedBank, accountOverrides ?? null)}`
-    : "";
+  const bankAccount = savedBank ? labelForAccount(savedBank) : "";
 
   const { lots } = useLots(checkData?.project_id);
   const showAddressColumn = lots.length > 1;
@@ -119,7 +119,7 @@ export function EditCheckDialog({ open, onOpenChange, checkId }: EditCheckDialog
         newJobCostRows.push(row);
       } else {
         const account = checkData.savedAccounts.get(line.account_id);
-        if (account) row.account = `${account.code} - ${account.name}`;
+        if (account) row.account = labelForAccount(account);
         newExpenseRows.push(row);
       }
     }
@@ -131,6 +131,23 @@ export function EditCheckDialog({ open, onOpenChange, checkId }: EditCheckDialog
     else if (newJobCostRows.length > 0) setActiveTab("job_cost");
     else setActiveTab("expense");
   }, [checkData, costCodes]);
+
+  useEffect(() => {
+    if (!accountOverrides || !checkData) return;
+    setExpenseRows(rows => {
+      let changed = false;
+      const updated = rows.map(r => {
+        if (!r.accountId || !r.account) return r;
+        const acct = checkData.savedAccounts.get(r.accountId);
+        if (!acct) return r;
+        const next = labelForAccount(acct);
+        if (r.account === next) return r;
+        changed = true;
+        return { ...r, account: next };
+      });
+      return changed ? updated : rows;
+    });
+  }, [accountOverrides, checkData]);
 
   const formatCurrency = (value: number) =>
     new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2 }).format(value);
@@ -279,7 +296,7 @@ export function EditCheckDialog({ open, onOpenChange, checkId }: EditCheckDialog
                     value={row.account}
                     onChange={(val) => updateRow(type, row.id, 'account', val)}
                     onAccountSelect={(acc) => {
-                      updateRow(type, row.id, 'account', `${acc.code} - ${acc.name}`);
+                      updateRow(type, row.id, 'account', labelForAccount(acc));
                       updateRow(type, row.id, 'accountId', acc.id);
                     }}
                     placeholder="Search accounts..."

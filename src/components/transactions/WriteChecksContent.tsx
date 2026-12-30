@@ -193,6 +193,31 @@ export function WriteChecksContent({ projectId, recurringTemplate, onClearTempla
       }
     }
   }, [isViewingMode, bankAccountId, defaultBankAccountId, allAccounts, accountNameOverrides]);
+
+  // Keep displayed account labels in sync when project account name overrides load or change
+  useEffect(() => {
+    if (!accountNameOverrides) return;
+    if (bankAccountId) {
+      const acct = allAccounts.find((a: any) => a.id === bankAccountId);
+      if (acct) {
+        const next = labelForAccount(acct);
+        setBankAccount(prev => (prev && prev !== next ? next : prev));
+      }
+    }
+    setExpenseRows(rows => {
+      let changed = false;
+      const updated = rows.map(r => {
+        if (!r.accountId || !r.account) return r;
+        const acct = allAccounts.find((a: any) => a.id === r.accountId);
+        if (!acct) return r;
+        const next = labelForAccount(acct);
+        if (r.account === next) return r;
+        changed = true;
+        return { ...r, account: next };
+      });
+      return changed ? updated : rows;
+    });
+  }, [accountNameOverrides, allAccounts, bankAccountId]);
   const { checks = [], isLoading: checksLoading, createCheck, updateCheck, deleteCheck } = useChecks();
   const { costCodes } = useCostCodeSearch();
   const { lots } = useLots(projectId);
@@ -504,7 +529,9 @@ export function WriteChecksContent({ projectId, recurringTemplate, onClearTempla
     }
     const q = normalize(text);
     const matches = selectableAccounts.filter(acc =>
-      String(acc.code || "").toLowerCase().includes(q) || String(acc.name || "").toLowerCase().includes(q)
+      String(acc.code || "").toLowerCase().includes(q) ||
+      String(acc.name || "").toLowerCase().includes(q) ||
+      resolveAccountName(acc, accountNameOverrides ?? null).toLowerCase().includes(q)
     );
     return matches.length === 1 ? String(matches[0].id) : undefined;
   };
@@ -515,8 +542,9 @@ export function WriteChecksContent({ projectId, recurringTemplate, onClearTempla
   // or picked a new bank but the hidden id state lagged, resolve from text.
   const resolveBankAccountIdForSave = (): string => {
     if (!bankAccount) return bankAccountId;
+    const target = bankAccount.trim().toLowerCase();
     const exact = allAccounts.find(
-      (a) => `${a.code} - ${a.name}`.toLowerCase() === bankAccount.trim().toLowerCase()
+      (a) => labelForAccount(a).toLowerCase() === target || `${a.code} - ${a.name}`.toLowerCase() === target
     );
     if (exact) return String(exact.id);
     const resolved = findAccountIdFromText(bankAccount);
@@ -570,7 +598,7 @@ export function WriteChecksContent({ projectId, recurringTemplate, onClearTempla
     if (bank) setBankAccount(prev => prev || labelForAccount(bank));
     setExpenseRows(rows => rows.map(r => {
       const acct = r.accountId && !r.account ? saved.get(r.accountId) : undefined;
-      return acct ? { ...r, account: `${acct.code} - ${acct.name}` } : r;
+      return acct ? { ...r, account: labelForAccount(acct) } : r;
     }));
   };
 
@@ -629,7 +657,7 @@ export function WriteChecksContent({ projectId, recurringTemplate, onClearTempla
       } else {
         // Look up account and format as "code - name"
         const account = allAccounts.find(a => a.id === line.account_id);
-        displayAccount = account ? `${account.code} - ${account.name}` : "";
+        displayAccount = account ? labelForAccount(account) : "";
       }
       
       const row: CheckRow = {
@@ -1433,7 +1461,7 @@ export function WriteChecksContent({ projectId, recurringTemplate, onClearTempla
                           onAccountSelect={(account) => {
                             updateExpenseRowFields(row.id, {
                               accountId: account.id,
-                              account: `${account.code} - ${account.name}`,
+                              account: labelForAccount(account),
                             });
                           }}
                           placeholder="Select account..."

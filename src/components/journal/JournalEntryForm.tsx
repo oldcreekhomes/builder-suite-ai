@@ -63,6 +63,25 @@ export const JournalEntryForm = ({ projectId, activeTab: parentActiveTab }: Jour
   const [expenseLines, setExpenseLines] = useState<JournalLine[]>([
     { id: crypto.randomUUID(), line_type: 'expense', account_id: "", account_display: "", debit: "", credit: "", memo: "" },
   ]);
+
+  useEffect(() => {
+    if (!accountNameOverrides) return;
+    setExpenseLines(lines => {
+      let changed = false;
+      const updated = lines.map(line => {
+        if (!line.account_id || !line.account_display) return line;
+        const override = accountNameOverrides.get(line.account_id);
+        if (!override) return line;
+        const sepIdx = line.account_display.indexOf(" - ");
+        if (sepIdx === -1) return line;
+        const next = `${line.account_display.slice(0, sepIdx)} - ${override}`;
+        if (line.account_display === next) return line;
+        changed = true;
+        return { ...line, account_display: next };
+      });
+      return changed ? updated : lines;
+    });
+  }, [accountNameOverrides]);
   const [jobCostLines, setJobCostLines] = useState<JournalLine[]>([
     { id: crypto.randomUUID(), line_type: 'job_cost', cost_code_id: "", debit: "", credit: "", memo: "" },
   ]);
@@ -914,11 +933,12 @@ export const JournalEntryForm = ({ projectId, activeTab: parentActiveTab }: Jour
                               value={line.account_display || ""}
                               onChange={(value) => updateExpenseLine(line.id, "account_display", value)}
                               onAccountSelect={(account) => {
+                                const display = `${account.code} - ${resolveAccountName(account, accountNameOverrides ?? null)}`;
                                 updateExpenseLineFields(line.id, {
                                   account_id: account.id,
-                                  account_display: `${account.code} - ${account.name}`
+                                  account_display: display
                                 });
-                                console.debug('Account selected:', { id: account.id, display: `${account.code} - ${account.name}` });
+                                console.debug('Account selected:', { id: account.id, display });
                               }}
                               placeholder="Select account"
                               projectId={projectId}
