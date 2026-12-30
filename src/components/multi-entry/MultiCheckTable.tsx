@@ -40,7 +40,7 @@ import { AccountSearchInput } from "@/components/AccountSearchInput";
 import { VendorSearchInput } from "@/components/VendorSearchInput";
 import { useProjects, Project } from "@/hooks/useProjects";
 import { ProjectPickerPopover } from "@/components/projects/ProjectPickerPopover";
-import { useAccounts } from "@/hooks/useAccounts";
+import { fetchAccountsByIds } from "@/lib/fetchAccountsByIds";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -115,7 +115,6 @@ const fmtMoney = (n: number) =>
 
 export function MultiCheckTable() {
   const { data: projects = [] } = useProjects();
-  const { accounts } = useAccounts();
   const queryClient = useQueryClient();
   const saveMutation = useMultiCheckBatchSave();
 
@@ -207,7 +206,7 @@ export function MultiCheckTable() {
     [groupedProjects],
   );
 
-  const { data: projectBankDefaults = {} } = useQuery({
+  const { data: projectBankDefaults } = useQuery({
     queryKey: ["multi-check-default-banks", projectIds],
     enabled: projectIds.length > 0,
     queryFn: async () => {
@@ -217,7 +216,7 @@ export function MultiCheckTable() {
         .in("project_id", projectIds);
       const map: Record<string, string> = {};
       for (const r of (data as any[]) || []) map[r.project_id] = r.account_id;
-      return map;
+      return { map, accounts: await fetchAccountsByIds(Object.values(map)) };
     },
   });
 
@@ -262,8 +261,8 @@ export function MultiCheckTable() {
   const handleProjectPick = (id: string, projectId: string) => {
     const current = rows.find((x) => x.id === id);
     const keepBank = !!current?.bankAccountId && current.projectId === projectId;
-    const defaultBankId = projectBankDefaults[projectId] || "";
-    const acct = (accounts || []).find((a: any) => a.id === defaultBankId);
+    const defaultBankId = projectBankDefaults?.map[projectId] || "";
+    const acct = projectBankDefaults?.accounts.get(defaultBankId);
     updateRow(id, {
       projectId,
       lotId: "",

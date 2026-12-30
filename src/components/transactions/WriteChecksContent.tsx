@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { useProject } from "@/hooks/useProject";
 import { useAccounts } from "@/hooks/useAccounts";
+import { fetchAccountsByIds } from "@/lib/fetchAccountsByIds";
 import { useProjectDefaultBankAccountId } from "@/hooks/useProjectDefaultBankAccountId";
 import { useProjectAccountNames, resolveAccountName } from "@/hooks/useProjectAccountNames";
 import { useChecks, CheckData, CheckLineData } from "@/hooks/useChecks";
@@ -552,8 +553,31 @@ export function WriteChecksContent({ projectId, recurringTemplate, onClearTempla
     }
   };
 
+  // Changes whenever another check (or a blank form) is shown, so a slow lookup can't label it.
+  const shownCheckRef = useRef(0);
+
+  // Label saved accounts missing from the loaded lists (turned off, or lists still loading)
+  const fillMissingAccounts = async (check: any) => {
+    const shown = shownCheckRef.current;
+    const expenseAccountIds = (check.check_lines || [])
+      .filter((l: any) => l.line_type !== 'job_cost').map((l: any) => l.account_id);
+    const missing = [check.bank_account_id, ...expenseAccountIds]
+      .filter((id) => id && !allAccounts.some(a => a.id === id));
+    if (missing.length === 0) return;
+    const saved = await fetchAccountsByIds(missing);
+    if (shownCheckRef.current !== shown) return;
+    const bank = saved.get(check.bank_account_id);
+    if (bank) setBankAccount(prev => prev || labelForAccount(bank));
+    setExpenseRows(rows => rows.map(r => {
+      const acct = r.accountId && !r.account ? saved.get(r.accountId) : undefined;
+      return acct ? { ...r, account: `${acct.code} - ${acct.name}` } : r;
+    }));
+  };
+
   const loadCheckData = (check: any) => {
     if (!check) return;
+    shownCheckRef.current += 1;
+    void fillMissingAccounts(check).catch((e) => console.error('Error loading check accounts:', e));
     
     setCurrentCheckId(check.id);
     setIsViewingMode(true);
@@ -1128,6 +1152,7 @@ export function WriteChecksContent({ projectId, recurringTemplate, onClearTempla
   };
 
   const handleClear = () => {
+    shownCheckRef.current += 1;
     setCheckDate(new Date());
     setPayTo("");
     setPayToName("");

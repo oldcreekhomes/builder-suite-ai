@@ -19,6 +19,7 @@ import { VendorSearchInput } from "@/components/VendorSearchInput";
 import { useCreditCards, type CreditCardLineData } from "@/hooks/useCreditCards";
 import { useCostCodeSearch } from "@/hooks/useCostCodeSearch";
 import { useAccounts } from "@/hooks/useAccounts";
+import { fetchAccountsByIds } from "@/lib/fetchAccountsByIds";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -269,6 +270,7 @@ export function CreditCardsContent({ projectId, recurringTemplate, onClearTempla
   }, [registerForm, unregisterForm, hasFormChanges, getFormStateSnapshot, recurringEdit]);
 
   const clearForm = () => {
+    shownCardRef.current += 1;
     setTransactionType('purchase');
     setTransactionDate(new Date());
     setCreditCardAccount('');
@@ -504,18 +506,36 @@ export function CreditCardsContent({ projectId, recurringTemplate, onClearTempla
     fillFormFromCard(card);
   };
 
+  // Changes whenever another transaction (or a blank form) is shown, so a slow lookup can't label it.
+  const shownCardRef = useRef(0);
+
+  // Label saved accounts missing from the loaded lists (turned off, or lists still loading)
+  const fillMissingAccounts = async (card: any) => {
+    const shown = shownCardRef.current;
+    const expenseAccountIds = (card.lines || [])
+      .filter((l: any) => l.line_type === 'expense').map((l: any) => l.account_id);
+    const missing = [card.credit_card_account_id, ...expenseAccountIds]
+      .filter((id) => id && !accounts.some(a => a.id === id));
+    if (missing.length === 0) return;
+    const saved = await fetchAccountsByIds(missing);
+    if (shownCardRef.current !== shown) return;
+    const cardAcct = saved.get(card.credit_card_account_id);
+    if (cardAcct) setCreditCardAccount(prev => prev || labelForAccount(cardAcct));
+    setExpenseRows(rows => rows.map(r => {
+      const acct = r.accountId && !r.account ? saved.get(r.accountId) : undefined;
+      return acct ? { ...r, account: labelForAccount(acct) } : r;
+    }));
+  };
+
   const fillFormFromCard = (card: any) => {
+    shownCardRef.current += 1;
+    void fillMissingAccounts(card).catch((e) => console.error('Error loading card accounts:', e));
     setTransactionType(card.transaction_type as 'purchase' | 'refund');
     setTransactionDate(toDateLocal(card.transaction_date));
     
     const creditCardAcct = accounts.find(a => a.id === card.credit_card_account_id);
-    if (creditCardAcct) {
-      setCreditCardAccountId(creditCardAcct.id);
-      setCreditCardAccount(labelForAccount(creditCardAcct));
-    } else {
-      setCreditCardAccountId('');
-      setCreditCardAccount('');
-    }
+    setCreditCardAccountId(card.credit_card_account_id || '');
+    setCreditCardAccount(creditCardAcct ? labelForAccount(creditCardAcct) : '');
 
     setVendor(card.vendor);
     setReferenceNumber(card.reference_number || '');

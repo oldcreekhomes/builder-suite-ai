@@ -10,7 +10,7 @@ import { AccountSearchInputInline } from "@/components/AccountSearchInputInline"
 import { DateInputPicker } from "@/components/ui/date-input-picker";
 import { Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useAccounts } from "@/hooks/useAccounts";
+import { fetchAccountsByIds } from "@/lib/fetchAccountsByIds";
 import { useProjectAccountNames, resolveAccountName } from "@/hooks/useProjectAccountNames";
 import { useProjectPaymentAccounts } from "@/hooks/useProjectPaymentAccounts";
 import { useDeposits, DepositData, DepositLineData } from "@/hooks/useDeposits";
@@ -60,7 +60,6 @@ export function EditDepositDialog({ open, onOpenChange, depositId }: EditDeposit
     { id: "1", account: "", accountId: "", quantity: "1", amount: "", memo: "" }
   ]);
 
-  const { accounts } = useAccounts();
   const { updateDepositFull } = useDeposits();
   const { costCodes } = useCostCodeSearch();
 
@@ -85,7 +84,11 @@ export function EditDepositDialog({ open, onOpenChange, depositId }: EditDeposit
         .single();
 
       if (error) throw error;
-      return data;
+      const savedAccounts = await fetchAccountsByIds([
+        data.bank_account_id,
+        ...(data.deposit_lines || []).map((l: any) => l.account_id),
+      ]);
+      return { ...data, savedAccounts };
     },
     enabled: open && !!depositId,
   });
@@ -103,16 +106,14 @@ export function EditDepositDialog({ open, onOpenChange, depositId }: EditDeposit
 
   // Populate form when data loads
   useEffect(() => {
-    if (!depositData || !accounts.length) return;
+    if (!depositData) return;
 
     setDepositDate(toDateLocal(depositData.deposit_date));
     setCheckNumber(depositData.check_number || "");
 
-    const bankAcct = accounts.find(a => a.id === depositData.bank_account_id);
-    if (bankAcct) {
-      setBankAccountId(bankAcct.id);
-      setBankAccount(`${bankAcct.code} - ${displayAccountName(bankAcct)}`);
-    }
+    const bankAcct = depositData.savedAccounts.get(depositData.bank_account_id);
+    setBankAccountId(depositData.bank_account_id || "");
+    setBankAccount(bankAcct ? `${bankAcct.code} - ${displayAccountName(bankAcct)}` : "");
 
     if (depositData.company_id && depositData.companies) {
       setDepositSourceName((depositData.companies as any).company_name);
@@ -144,7 +145,7 @@ export function EditDepositDialog({ open, onOpenChange, depositId }: EditDeposit
         if (costCode) row.account = `${costCode.code} - ${costCode.name}`;
         newRevenueRows.push(row);
       } else {
-        const account = accounts.find(a => a.id === line.account_id);
+        const account = depositData.savedAccounts.get(line.account_id);
         if (account) row.account = `${account.code} - ${displayAccountName(account)}`;
         newOtherRows.push(row);
       }
@@ -165,7 +166,7 @@ export function EditDepositDialog({ open, onOpenChange, depositId }: EditDeposit
       file_size: att.file_size,
       content_type: att.content_type || '',
     })));
-  }, [depositData, accounts, costCodes]);
+  }, [depositData, costCodes]);
 
   const calculateTotal = () => {
     const revenueTotal = revenueRows.reduce((sum, row) => sum + ((parseFloat(row.quantity || "0") || 0) * (parseFloat(row.amount || "0") || 0)), 0);
@@ -488,7 +489,8 @@ export function EditDepositDialog({ open, onOpenChange, depositId }: EditDeposit
               <Select
                 value={bankAccountId}
                 onValueChange={(value) => {
-                  const acc = bankAccounts.find((a: any) => a.id === value);
+                  const acc = bankAccounts.find((a: any) => a.id === value)
+                    ?? depositData?.savedAccounts.get(value);
                   if (acc) {
                     setBankAccountId(acc.id);
                     setBankAccount(`${acc.code} - ${displayAccountName(acc)}`);
@@ -499,6 +501,16 @@ export function EditDepositDialog({ open, onOpenChange, depositId }: EditDeposit
                   <SelectValue placeholder="Select bank account..." />
                 </SelectTrigger>
                 <SelectContent>
+                  {(() => {
+                    // The saved bank stays visible even if it was since turned off for this job
+                    const saved = depositData?.savedAccounts.get(depositData.bank_account_id);
+                    if (!saved || bankAccounts.some((a) => a.id === saved.id)) return null;
+                    return (
+                      <SelectItem value={saved.id}>
+                        {saved.code} - {displayAccountName(saved)}
+                      </SelectItem>
+                    );
+                  })()}
                   {(() => {
                     const parentIds = getParentAccountIds(bankAccounts);
                     return bankAccounts.map((acc: any) => {

@@ -9,7 +9,8 @@ import { AccountSearchInputInline } from "@/components/AccountSearchInputInline"
 import { DateInputPicker } from "@/components/ui/date-input-picker";
 import { Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useAccounts } from "@/hooks/useAccounts";
+import { fetchAccountsByIds } from "@/lib/fetchAccountsByIds";
+import { useProjectAccountNames, resolveAccountName } from "@/hooks/useProjectAccountNames";
 import { useChecks, CheckLineData } from "@/hooks/useChecks";
 import { useCostCodeSearch } from "@/hooks/useCostCodeSearch";
 import { useLots } from "@/hooks/useLots";
@@ -42,7 +43,6 @@ export function EditCheckDialog({ open, onOpenChange, checkId }: EditCheckDialog
   const [payTo, setPayTo] = useState<string>("");
   const [checkNumber, setCheckNumber] = useState<string>("");
   const [memo, setMemo] = useState<string>("");
-  const [bankAccount, setBankAccount] = useState<string>("");
   const [activeTab, setActiveTab] = useState<string>("expense");
   const [isSaving, setIsSaving] = useState(false);
 
@@ -53,7 +53,6 @@ export function EditCheckDialog({ open, onOpenChange, checkId }: EditCheckDialog
     { id: "1", account: "", accountId: "", amount: "", memo: "" }
   ]);
 
-  const { accounts } = useAccounts();
   const { updateCheck } = useChecks();
   const { costCodes } = useCostCodeSearch();
 
@@ -72,26 +71,31 @@ export function EditCheckDialog({ open, onOpenChange, checkId }: EditCheckDialog
         .single();
 
       if (error) throw error;
-      return data;
+      const savedAccounts = await fetchAccountsByIds([
+        data.bank_account_id,
+        ...(data.check_lines || []).map((l: any) => l.account_id),
+      ]);
+      return { ...data, savedAccounts };
     },
     enabled: open && !!checkId,
   });
+
+  const { data: accountOverrides } = useProjectAccountNames(checkData?.project_id);
+  const savedBank = checkData?.savedAccounts.get(checkData.bank_account_id);
+  const bankAccount = savedBank
+    ? `${savedBank.code} - ${resolveAccountName(savedBank, accountOverrides ?? null)}`
+    : "";
 
   const { lots } = useLots(checkData?.project_id);
   const showAddressColumn = lots.length > 1;
 
   useEffect(() => {
-    if (!checkData || !accounts.length) return;
+    if (!checkData) return;
 
     setCheckDate(toDateLocal(checkData.check_date));
     setPayTo(checkData.pay_to || "");
     setCheckNumber(checkData.check_number || "");
     setMemo(checkData.memo || "");
-
-    const bankAcct = accounts.find(a => a.id === checkData.bank_account_id);
-    if (bankAcct) {
-      setBankAccount(`${bankAcct.code} - ${bankAcct.name}`);
-    }
 
     const newJobCostRows: CheckRow[] = [];
     const newExpenseRows: CheckRow[] = [];
@@ -114,7 +118,7 @@ export function EditCheckDialog({ open, onOpenChange, checkId }: EditCheckDialog
         if (costCode) row.account = `${costCode.code} - ${costCode.name}`;
         newJobCostRows.push(row);
       } else {
-        const account = accounts.find(a => a.id === line.account_id);
+        const account = checkData.savedAccounts.get(line.account_id);
         if (account) row.account = `${account.code} - ${account.name}`;
         newExpenseRows.push(row);
       }
@@ -126,7 +130,7 @@ export function EditCheckDialog({ open, onOpenChange, checkId }: EditCheckDialog
     if (newExpenseRows.length > 0) setActiveTab("expense");
     else if (newJobCostRows.length > 0) setActiveTab("job_cost");
     else setActiveTab("expense");
-  }, [checkData, accounts, costCodes]);
+  }, [checkData, costCodes]);
 
   const formatCurrency = (value: number) =>
     new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2 }).format(value);
@@ -279,6 +283,7 @@ export function EditCheckDialog({ open, onOpenChange, checkId }: EditCheckDialog
                       updateRow(type, row.id, 'accountId', acc.id);
                     }}
                     placeholder="Search accounts..."
+                    projectId={checkData?.project_id ?? undefined}
                     className="h-10"
                   />
                 )}
